@@ -1,8 +1,8 @@
 ---
 title: OC Attest — Security Model
 status: Active
-version: 1.0
-last_updated: 2026-04-25
+version: 2.0.0
+last_updated: 2026-11-01
 ---
 
 # Security Model

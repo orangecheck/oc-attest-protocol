@@ -13,6 +13,20 @@ existing attestations.
 
 ## [Unreleased]
 
+- _(nothing pending)_
+
+## [2.0.0] — 2026-11-21
+
+**Major release.** 2.0.0 refuses these attestations that 1.0's text accepted:
+
+- one that writes a key twice (§2.2);
+- one with an extension whose value is empty (§2.2);
+- one with an identity whose protocol starts with a digit (§2.1.1);
+- one whose `bond:` value carries a sign (§2.2);
+- one whose `issued_at` is more than two minutes ahead of the verifier's clock, until the clock reaches it (§7 step 7).
+
+The message's lines and literals, its id and BIP-322 signing are unchanged. No published attestation we found (12 events on five relays, read 2026-11-21) carries any of them.
+
 ### Added
 
 - **`BOND.md` — bonds (1.1, draft).** A third wire format, `orangecheck-bond`: one unspent coin backs one subject, signed once with BIP-322. A relying party sees floors (`1000`…`10000000` sats, `7`…`365` days) and a nullifier the registry keys with its own secret, so the relying party can't search the chain for the coin. One coin backs one subject at a time, and a coin released by one subject backs another only once every claim that carried it has expired. A coin banned at an audience stays banned until it moves, and moving it restarts its age. Signing windows are capped at an hour. Additive: attestations and their ids are unchanged. Vectors `tv24`–`tv28`. Reference implementation: `@orangecheck/sdk` 1.13.0.

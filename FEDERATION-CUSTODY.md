@@ -7,12 +7,13 @@ companion-to: SPEC.md
 audience: engineers implementing me.ochk.io federation custody, Fedimint signers, custody-aware verifiers
 ---
 
-# OC Attest v1.2 — Federation Custody
+# OC Attest — Federation Custody
 
 > **Status: proposal.** Not normative. Tracks for ratification alongside the
 > oc-agent-protocol v1.2 federation principal extension (`FEDERATION.md`).
-> v1.0 / v1.1 verifiers MUST reject federation-custodied attestations as
-> malformed; v1.2 verifiers MUST accept them.
+> OC Attest 2.0 verifiers MUST reject federation-custodied attestations as
+> malformed; verifiers of the minor version that ratifies this proposal MUST
+> accept them.
 
 ## 0. Why this exists
 
@@ -87,7 +88,7 @@ The current SPEC.md §3 envelope is extended with one additive field:
 | `federation` | Required iff `custody == "federation"`. Content hash of a federation custody descriptor (§3). Format `"fed:<hex64>"`. |
 | `proof` | When `custody == "single-key"` (or absent): a single BIP-322 signature string (current v1 shape). When `custody == "federation"`: an **array** of `{ address, sig }` objects of length ≥ M, each signing the same canonical message. |
 
-A v1.0 / v1.1 verifier sees `custody == "federation"`, doesn't recognize
+A 2.0 verifier sees `custody == "federation"`, doesn't recognize
 it, MUST treat the attestation as malformed and reject. (Strict
 compatibility — federation attestations are opt-in, not silent.)
 
@@ -128,7 +129,7 @@ Field rules mirror oc-agent FEDERATION.md §2 except for the
 | `address` | The Bitcoin mainnet address whose custody this descriptor describes. The address is derived from the guardian set + threshold (e.g. a P2WSH or P2TR-MuSig2 output) such that an external observer can verify the address is in fact the federation's threshold output. |
 | `threshold` | `"M-of-N"`, `1 ≤ M ≤ N`. |
 | `guardians` | Sorted lexicographically by `address`. No duplicates. |
-| `guardians[i].alg` | MUST equal `"bip322"` in v1.2 (matches oc-agent v1.2). |
+| `guardians[i].alg` | MUST equal `"bip322"` in this proposal (matches oc-agent v1.2). |
 | `implementation` | Optional. Names the underlying federation tech for tooling. `kind` is one of `"fedimint"`, `"cashu"`, `"plain-multisig"`, etc. Verifiers that don't recognize the kind treat it as opaque metadata. |
 
 ### 3.1 Canonical descriptor message
@@ -205,7 +206,7 @@ The graduation envelope's id is anchored to a bitcoin block via
 OpenTimestamps. After graduation, all subsequent attestation envelopes
 for `address` use `custody == "single-key"` and a single proof.
 
-A verifier evaluating a v1.2 attestation against `address` MUST:
+A verifier evaluating a federation-custodied attestation against `address` MUST:
 1. Look up the most recent graduation envelope for `address` (if any).
 2. If the new envelope's `issued_at` is **before** the graduation
    `graduated_at`, validate against the federation descriptor at the
@@ -280,13 +281,13 @@ Three options were considered:
    attest already owns the address-to-identity binding. Custody is just
    a different authentication path for the same envelope class.
    Adds one optional field + one descriptor schema; backwards-compatible
-   for v1.0/v1.1 consumers (they reject explicitly, which is correct).
+   for 2.0 consumers (they reject explicitly, which is correct).
 
 ## 9. Open questions
 
 - **MuSig2 vs FROST vs naive multisig.** The descriptor names
   `implementation.kind` but doesn't mandate one. v1.2-draft-1 leaves
-  the choice to the federation operator; v1.2 ratification SHOULD pick
+  the choice to the federation operator; ratification SHOULD pick
   a default for tooling (MuSig2 is favored: produces a single
   64-byte BIP-340 signature that fits cleanly in the existing
   single-key proof shape).
@@ -299,12 +300,12 @@ Three options were considered:
 
 - **Privacy.** The descriptor lists guardian addresses in the clear.
   For some federations this is fine (transparency is a feature). For
-  others it's a leak. A future v1.3 MAY allow committing to a Merkle
+  others it's a leak. A later minor version MAY allow committing to a Merkle
   root of guardian addresses with revealed proofs only when needed.
 
 - **Cashu compatibility.** Cashu mints don't have BIP-322-signing
   guardians per se — they have a signing pubkey set with Schnorr/MuSig.
-  v1.2 leaves Cashu out of scope; a future companion can add
+  This proposal leaves Cashu out of scope; a future companion can add
   `alg = "schnorr-musig"` to the guardian descriptor.
 
 ## 10. Test vectors
@@ -319,8 +320,8 @@ proposal is normative. v1.2-draft-1 ships only this design doc.
 | RFC published | OC | this document, today |
 | Reference verifier in `oc-attest-protocol/conformance/` | OC | once `oc-agent` v1.2 ships (descriptor format must align) |
 | me.ochk.io v1.1 starts emitting `custody == "federation"` attestations | OC | once Fedimint signing service is wired |
-| v1.0/v1.1 verifier deprecation notice | OC | 90 days after first v1.2 attestations are observed in the wild |
-| v1.2 ratification | OC + community PR | after one quarter of running deployment |
+| 2.0 verifier deprecation notice | OC | 90 days after the first attestations under the next minor are observed in the wild |
+| Ratification, as the next minor | OC + community PR | after one quarter of running deployment |
 
 ## 12. Companion changes elsewhere in the family
 
@@ -334,7 +335,7 @@ proposal is normative. v1.2-draft-1 ships only this design doc.
   `expected_custody` config to require federation-custodied sessions
   for sensitive routes (e.g. /me/graduate cannot be called from a
   single-key session).
-- **@orangecheck/me-client** — once v1.2 ratifies, `oc.session.create()`
+- **@orangecheck/me-client** — once this proposal ratifies, `oc.session.create()`
   SHOULD return the active custody mode so dashboards can render
   appropriate UI affordances.
 

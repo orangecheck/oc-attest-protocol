@@ -17,8 +17,8 @@ the same for the same coin at the same site and different everywhere else.
 The coin stays in its holder's wallet. Nobody takes custody of it, and spending
 it ends the bond.
 
-Bonds are additive to OC Attest 1.0. Attestations, their ids and their
-verification are unchanged.
+Bonds are a draft, additive to OC Attest 2.0. Attestations, their ids and
+their verification are unchanged.
 
 ## 1. Terminology
 
