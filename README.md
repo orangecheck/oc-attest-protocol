@@ -3,7 +3,7 @@
 **Proof of Bitcoin stake for the open web.**
 *Sats as signal. No KYC, no custody.*
 
-[![Status](https://img.shields.io/badge/status-v2.0%20stable-success)](https://ochk.io) [![License](https://img.shields.io/badge/license-MIT-blue)](./LICENSE)
+[![Status](https://img.shields.io/badge/status-v2.1%20stable-success)](https://ochk.io) [![License](https://img.shields.io/badge/license-MIT-blue)](./LICENSE)
 
 ---
 
