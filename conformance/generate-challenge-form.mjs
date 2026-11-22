@@ -8,8 +8,11 @@
  * key #1 (tv21's address) that is not in its canonical form (SPEC Appendix
  * A.1). Its signature verifies, and a verifier answers malformed. The control
  * case is canonical and verifies at the vector's `now` with its expected
- * nonce, audience and purpose. The canonical text without its final LF is left
- * out: a reader MAY accept it, so no one answer is right.
+ * nonce, audience and purpose. The last four cases give the canonical text or
+ * that text without its final LF, each signed over one of the two, which
+ * verify, and a challenge whose last value ends in a space signed over its
+ * trimmed text, which is sig_invalid. A case's `signed` is the text its
+ * signature covers when that is not `message`.
  *
  * Signs with @orangecheck/bip322 (deterministic, RFC 6979), resolved from an
  * oc-packages checkout next to this repository; set OC_SDK_NODE_MODULES to
@@ -56,6 +59,10 @@ const canonical = text(lines);
 const LS = String.fromCharCode(0x2028);
 const NEL = String.fromCharCode(0x85);
 const elsewhere = replace('audience', 'audience: https://other.example');
+// What a wallet that trims signs: Sparrow, Electrum's GUI, Nunchuk on Android and Bitcoin Keeper.
+const bare = canonical.slice(0, -1);
+// A trim also drops the space, so this signature covers another text.
+const spaced = text([...lines, 'statement: Sign in to example.com ']);
 
 const cases = [
     ['canonical (control)', canonical, null],
@@ -87,17 +94,21 @@ const cases = [
         'a next line (U+0085) in an extension value',
         text([...lines.slice(0, at('purpose')), `memo: a${NEL}b`, ...lines.slice(at('purpose'))]),
     ],
-].map(([name, message, reason = 'malformed']) => {
-    const signature = signMessage(ADDRESS, message, KEY);
-    if (!verifySignature(ADDRESS, message, signature)) throw new Error(`${name}: self-verify failed`);
-    return { name, message, signature, reason };
+    ['canonical, signed without its final LF', canonical, null, bare],
+    ['without its final LF', bare, null],
+    ['without its final LF, signed canonical', bare, null, canonical],
+    ['a last value ending in a space, signed trimmed', spaced, 'sig_invalid', spaced.trim()],
+].map(([name, message, reason = 'malformed', signed = message]) => {
+    const signature = signMessage(ADDRESS, signed, KEY);
+    if (!verifySignature(ADDRESS, signed, signature)) throw new Error(`${name}: self-verify failed`);
+    return { name, message, ...(signed === message ? {} : { signed }), signature, reason };
 });
 
 const vector = {
     id: 'tv31',
     category: 'challenge_form',
     description:
-        'orangecheck-auth challenges validly BIP-322 signed by burn key #1 that are not in their canonical form (SPEC Appendix A.1): each case\'s reason is malformed; the canonical control\'s is null',
+        'orangecheck-auth challenges BIP-322 signed by burn key #1 (SPEC Appendix A.1): each one not in canonical form is malformed, however validly signed; the canonical text and that text without its final LF verify with a signature over either; a signature over any other text is sig_invalid. A case\'s signed, when present, is the text its signature covers',
     input: {
         address: ADDRESS,
         scheme: 'bip322',

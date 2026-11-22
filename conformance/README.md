@@ -20,7 +20,7 @@ This vector set covers:
 | Bonds ([BOND.md](../BOND.md)) | `tv24`–`tv28` | The bond message and its id (`tv24`), signatures inside and outside the signing window (`tv25`–`tv26`), keyed nullifiers for two audiences (`tv27`), and the floors an audience sees (`tv28`). |
 | `bond:` extension values | `tv29` | Which `bond:` values give an amount, and which are `bond_malformed`. |
 | Canonical form (SPEC §7.1 step 1) | `tv30` | Messages validly signed by burn key #1 that are not attestations in canonical form, each `decode_error`, and a canonical control that is not. |
-| Challenge form (SPEC Appendix A.1) | `tv31` | `orangecheck-auth` challenges validly signed by burn key #1 that are not in canonical form, each `malformed`, among them a repeated `audience:` line, an audience holding U+2028 and a time in an extended year, and a canonical control that verifies. |
+| Challenge form (SPEC Appendix A.1) | `tv31` | `orangecheck-auth` challenges validly signed by burn key #1 that are not in canonical form, each `malformed`, among them a repeated `audience:` line, an audience holding U+2028 and a time in an extended year, and a canonical control that verifies. The canonical text and that text without its final LF verify with a signature over either, and a signature over a trimmed text that lost a final space is `sig_invalid`. |
 | One-line values (SPEC §2.2) | `tv32` | Attestations validly signed by burn key #1 with a value holding a C0 control, DEL, U+0085, U+2028 or U+2029, in an extension, an identity, the address or issued_at, each `decode_error` and refused by a builder, and a control holding a value outside ASCII. |
 | Values as written (SPEC §2.2) | `tv33` | Attestations validly signed by burn key #1 with one value that whitespace pads: a `bond:` (`bond_malformed`), an `aud:` (`aud_mismatch`), an `expires:` (`expired`), an identity or `issued_at` (`decode_error`) or the address (`bad_request`), and a control that pads nothing. Each case's `builder`, where it has one, says whether a builder writes its identities and extensions or refuses them. |
 | Network prefix (SPEC §7.1 step 3) | `tv34` | Attestations validly signed by burn key #1 for its mainnet, testnet or regtest address: an address of another network than the message selects is `bad_request`, before `network_testmode`, under a padded or capitalised `network:` value too, which selects mainnet; controls on their own network, in test mode where it is testnet's. Each case's `builder` says whether a builder writes it: none but `mainnet`, `testnet` or `signet`, and no address of another network. |
@@ -155,14 +155,15 @@ Every case's signature verifies for `address`. A verifier answers `reason`: `dec
     "expected_purpose": "login",
     "cases": [
       { "name": "canonical (control)", "message": "orangecheck-auth\n...", "signature": "<base64>", "reason": null },
-      { "name": "a repeated audience line", "message": "orangecheck-auth\n...", "signature": "<base64>", "reason": "malformed" }
+      { "name": "a repeated audience line", "message": "orangecheck-auth\n...", "signature": "<base64>", "reason": "malformed" },
+      { "name": "canonical, signed without its final LF", "message": "orangecheck-auth\n...", "signed": "orangecheck-auth\n...", "signature": "<base64>", "reason": null }
     ]
   },
   "expected": { "signatures_valid": true }
 }
 ```
 
-Every case's signature verifies for `address`. A verifier given `now` and the expected nonce, audience and purpose answers `reason`: `malformed` for each challenge that is not in canonical form (SPEC Appendix A.1 rule 6), and verifies the control. The canonical text without its final LF is not a case: a reader MAY accept it. `conformance/generate-challenge-form.mjs` regenerates the vector byte for byte.
+Every case's signature verifies for `address` over `signed` when the case has one, and over `message` when it does not. A verifier given `now` and the expected nonce, audience and purpose answers `reason`: `malformed` for each challenge that is not in canonical form (SPEC Appendix A.1 rule 6), and verifies the control. It verifies the canonical text and that text without its final LF with a signature over either, and answers `sig_invalid` for a challenge whose last value ends in a space, signed over its trimmed text. `conformance/generate-challenge-form.mjs` regenerates the vector byte for byte.
 
 ### Category: `value_form`
 
@@ -270,3 +271,4 @@ Read the vectors/ files, run each through the appropriate entry point, assert `e
 - **2026-11-09** — Added `challenge_form` (`tv31`): sign-in challenges that are not in canonical form are `malformed` (SPEC Appendix A.1).
 - **2026-11-09** — Added `value_form` (`tv32`): an attestation with a value that is not one line is `decode_error`, and a builder refuses to write it (SPEC §2.2).
 - **2026-11-10** — Added `value_as_written` (`tv33`): a verifier reads each value as written, never trimmed, and a builder refuses a padded `bond:` or identity (SPEC §2.2).
+- **2026-11-22** — `challenge_form` (`tv31`) gains four cases: the canonical text and that text without its final LF verify with a signature over either, and a signature over a trimmed text that lost a final space is `sig_invalid`. A case whose signature covers a text other than its `message` names it in `signed` (SPEC Appendix A.1 rule 6).

@@ -13,7 +13,9 @@ existing attestations.
 
 ## [Unreleased]
 
-- _(nothing pending)_
+### Changed
+
+- **Appendix A.1 rule 6 and A.3: a challenge signature may cover the text without its final LF.** Whichever of the two forms a verifier is given, the canonical text or that text without its final LF, it accepts a signature over either, because a wallet that trims the text before signing it signs the second. Reading the text without its final LF as the same challenge moves from MAY to MUST. A signature over any other text is `sig_invalid`, among them one over a text whose last value ended in a space that the trim also dropped. A relying party that issued the challenge compares the text it is given, not the signed bytes, with the text it issued. Vector `tv31` gains four cases; each case whose signature covers a text other than its `message` names that text in `signed`. Challenges are written as before, and every challenge signature a verifier accepted under 2.0.0 it still accepts. Reference implementation: `@orangecheck/sdk` 1.27.0.
 
 ## [2.0.0] — 2026-11-21
 
