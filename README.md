@@ -173,7 +173,7 @@ Bitcoin signatures are cryptographically unforgeable. The chain state is publicl
 The attestation becomes `bond_insufficient` (if `bond:` was set) or `bond_zero` (if not). Any verifier will report this on next check. There is no grace period — it's live chain state.
 
 **Which wallets?**
-Anything that signs BIP-322. Sparrow, Electrum, Bitcoin Core, most hardware wallets via PSBT. Legacy `signmessage` (BIP-137) works on `1…`, `3…`, `bc1q…` and `bc1p…` addresses (SPEC §4).
+Any wallet that signs BIP-322 simple, such as Sparrow, or legacy `signmessage` (BIP-137), which verifies on `1…`, `3…`, `bc1q…` and `bc1p…` addresses (SPEC §4). Electrum signs the legacy form for every address type ([`ecdsa_sign_usermessage`](https://github.com/spesmilo/electrum/blob/a8e19f1b0a6169cf0fc048e6d7dd22692f12087c/electrum/bitcoin.py#L888)). Bitcoin Core does not sign BIP-322: its `signmessage` signs the legacy form for a `1…` address only ([`signmessage.cpp`](https://github.com/bitcoin/bitcoin/blob/5a81d73a810d1fe6f20832bc6d9962da8dd2008a/src/wallet/rpc/signmessage.cpp#L54-L57)).
 
 **Why Bitcoin?**
 Because the opportunity-cost-of-holding is real, measurable, and adversary-agnostic. Ethereum gas is volatile; other-chain reserves aren't credibly neutral. Bitcoin UTXOs give us the cleanest economic signal on the open internet.
