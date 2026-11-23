@@ -13,13 +13,19 @@
  * and the compressed key's BIP-86 output key for P2TR. The header's
  * address-type flag is ignored, so header 27 (an uncompressed P2PKH key) on a
  * bc1q address from the compressed key verifies, and a bc1q or 3… address
- * built from the uncompressed key never does. P2PKH has no BIP-322 simple
- * form. Burn key #2 signs each BIP-137 case's message for the "another key"
- * cases. A case's code is the signature code a verifier returns.
+ * built from the uncompressed key never does. A BIP-137 signature cut to 64
+ * bytes or given a 66th is read as BIP-322 simple. P2PKH has no BIP-322 simple
+ * form, and a bc1p address signs only by its key path (§1), so a valid
+ * script-path spend of a one-leaf tree is sig_invalid. Burn key #2 signs each
+ * BIP-137 case's message for the "another key" cases. A case's code is the
+ * signature code a verifier returns.
  *
- * Signs with @orangecheck/bip322 (BIP-322) and @noble/curves (BIP-137), both
- * deterministic (RFC 6979), resolved from an oc-packages checkout next to this
- * repository; set OC_SDK_NODE_MODULES to use another.
+ * Signs with @orangecheck/bip322 (BIP-322 for bc1q) and @noble/curves (BIP-137,
+ * BIP-322 for 3… and the script path), deterministic (RFC 6979, and zero aux
+ * randomness for BIP-340), resolved from an oc-packages checkout next to this
+ * repository; set OC_SDK_NODE_MODULES to use another. The taproot tree code
+ * checks itself against BIP-341's wallet test vector for a one-leaf tree; the
+ * script path's sighash is BIP-342's.
  */
 
 import { createRequire } from 'node:module';
@@ -32,10 +38,10 @@ const SDK_NODE_MODULES =
     process.env.OC_SDK_NODE_MODULES ?? join(__dirname, '..', '..', 'oc-packages', 'sdk', 'node_modules');
 const require = createRequire(join(SDK_NODE_MODULES, '_.js'));
 const { addressFromPrivateKey, signMessage, verifySignature } = require('@orangecheck/bip322');
-const { secp256k1 } = require('@noble/curves/secp256k1.js');
+const { schnorr, secp256k1 } = require('@noble/curves/secp256k1.js');
 const { sha256 } = require('@noble/hashes/sha2.js');
 const { ripemd160 } = require('@noble/hashes/legacy.js');
-const { bech32, createBase58check } = require('@scure/base');
+const { bech32, bech32m, createBase58check } = require('@scure/base');
 
 const OUT_DIR = join(__dirname, 'vectors');
 // Disclosed burn keys #1 and #2 (generate-signatures.mjs). Never send bitcoin to any of their addresses.
@@ -89,6 +95,78 @@ const bip137 = (text, key, base) => {
     return { header, signature: Buffer.from([header, ...recovered.subarray(1)]).toString('base64') };
 };
 
+// BIP-322's to_spend outpoint, and the parts of to_sign each sighash below reads.
+const cat = (...parts) => Uint8Array.from(parts.flatMap((p) => [...p]));
+const sha256d = (b) => sha256(sha256(b));
+const tagged = (tag, ...parts) => {
+    const t = sha256(new TextEncoder().encode(tag));
+    return sha256(cat(t, t, ...parts));
+};
+const compactSize = (n) => (n < 253 ? [n] : [0xfd, n & 0xff, n >> 8]);
+const ZERO4 = new Uint8Array(4);
+const ZERO8 = new Uint8Array(8);
+const OP_RETURN_OUTPUT = cat(ZERO8, [0x01, 0x6a]);
+const toSpendOutpoint = (text, scriptPubKey) => {
+    const messageHash = tagged('BIP0322-signed-message', new TextEncoder().encode(text));
+    const tx = cat(ZERO4, [0x01], new Uint8Array(32), [0xff, 0xff, 0xff, 0xff], [0x22, 0x00, 0x20], messageHash,
+        ZERO4, [0x01], ZERO8, compactSize(scriptPubKey.length), scriptPubKey, ZERO4);
+    return cat(sha256d(tx), ZERO4);
+};
+const simpleSignature = (stack) =>
+    Buffer.from(cat(compactSize(stack.length), ...stack.flatMap((item) => [compactSize(item.length), item]))).toString('base64');
+
+// BIP-322 simple for P2SH-P2WPKH: the P2WPKH witness, over the BIP-143 sighash of to_sign
+// spending to_spend's P2SH output.
+const signP2shP2wpkh = (text, key) => {
+    const pubkey = secp256k1.getPublicKey(hex(key), true);
+    const program = cat([0x00, 0x14], hash160(pubkey));
+    const outpoint = toSpendOutpoint(text, cat([0xa9, 0x14], hash160(program), [0x87]));
+    const scriptCode = cat([0x19, 0x76, 0xa9, 0x14], hash160(pubkey), [0x88, 0xac]);
+    const sighash = sha256d(cat(ZERO4, sha256d(outpoint), sha256d(ZERO4), outpoint, scriptCode, ZERO8, ZERO4,
+        sha256d(OP_RETURN_OUTPUT), ZERO4, [0x01, 0x00, 0x00, 0x00]));
+    const der = secp256k1.sign(sighash, hex(key), { prehash: false, lowS: true, format: 'der' });
+    return simpleSignature([cat(der, [0x01]), pubkey]);
+};
+
+// A one-leaf taproot tree (BIP-341): its leaf hash, output key and control block.
+const oneLeafTree = (internalX, script) => {
+    const leaf = tagged('TapLeaf', [0xc0], compactSize(script.length), script);
+    const tweak = tagged('TapTweak', internalX, leaf);
+    const P = secp256k1.Point.fromHex('02' + Buffer.from(internalX).toString('hex'));
+    const Q = P.add(secp256k1.Point.BASE.multiply(BigInt('0x' + Buffer.from(tweak).toString('hex')))).toBytes(true);
+    return { leaf, outputX: Q.subarray(1), control: cat([0xc0 | (Q[0] & 1)], internalX) };
+};
+{
+    // BIP-341 wallet-test-vectors.json, scriptPubKey[1].
+    const t = oneLeafTree(
+        hex('187791b6f712a8ea41c8ecdd0ee77fab3e85263b37e1ec18a3651926b3a6cf27'),
+        hex('20d85a959b0290bf19bb89ed43c916be835475d013da4b362117393e25a48229b8ac')
+    );
+    if (
+        Buffer.from(t.outputX).toString('hex') !== '147c9c57132f6e7ecddba9800bb0c4449251c92a1e60371ee77557b6620f3ea3' ||
+        Buffer.from(t.control).toString('hex') !== 'c1187791b6f712a8ea41c8ecdd0ee77fab3e85263b37e1ec18a3651926b3a6cf27'
+    ) {
+        throw new Error('the taproot tree disagrees with BIP-341');
+    }
+}
+
+// A bc1p whose tree is one leaf, <key #1's x> OP_CHECKSIG, with key #1's x as its internal key,
+// and a BIP-322 simple signature spending it by that leaf (BIP-342 sighash, SIGHASH_DEFAULT).
+const xOnly = compressed.subarray(1);
+const LEAF_SCRIPT = cat([0x20], xOnly, [0xac]);
+const TREE = oneLeafTree(xOnly, LEAF_SCRIPT);
+const TREE_ADDR = bech32m.encode('bc', [1, ...bech32m.toWords(TREE.outputX)]);
+const signScriptPath = (text, key) => {
+    const scriptPubKey = cat([0x51, 0x20], TREE.outputX);
+    const outpoint = toSpendOutpoint(text, scriptPubKey);
+    const sighash = tagged('TapSighash', [0x00, 0x00], ZERO4, ZERO4, sha256(outpoint), sha256(ZERO8),
+        sha256(cat(compactSize(scriptPubKey.length), scriptPubKey)), sha256(ZERO4), sha256(OP_RETURN_OUTPUT),
+        [0x02], ZERO4, TREE.leaf, [0x00], [0xff, 0xff, 0xff, 0xff]);
+    const sig = schnorr.sign(sighash, hex(key), new Uint8Array(32));
+    if (!schnorr.verify(sig, sighash, xOnly)) throw new Error('script path: the leaf signature does not verify');
+    return simpleSignature([sig, LEAF_SCRIPT, TREE.control]);
+};
+
 const VALID = new Set(['sig_ok_legacy', 'sig_ok_bip322']);
 const cases = [];
 const add = (name, address, signature, code) => {
@@ -128,10 +206,20 @@ for (const [key, form, base] of LEGACY) {
     add(`BIP-137 shape with header ${header}, above 42, on bc1q`, ADDR.bc1q, signature, 'sig_invalid');
     add('a BIP-137 signature behind the smp prefix, read as BIP-322 simple', ADDR.bc1q, `smp${signature}`, 'sig_invalid');
 }
+{
+    // Exactly 65 bytes is BIP-137; one byte short or over is BIP-322 simple, which 1… has no form of.
+    const { header, signature } = bip137(message(ADDR.p2pkh), KEY, 31);
+    const bytes = Buffer.from(signature, 'base64');
+    add(`BIP-137 header ${header} on 1… cut to 64 bytes`, ADDR.p2pkh, bytes.subarray(0, 64).toString('base64'), 'sig_invalid');
+    add(`BIP-137 header ${header} on 1… with a 66th byte`, ADDR.p2pkh, Buffer.concat([bytes, Buffer.from([0x00])]).toString('base64'), 'sig_invalid');
+}
 
 const simple = signMessage(ADDR.bc1q, message(ADDR.bc1q), KEY);
 add('BIP-322 simple on bc1q (control)', ADDR.bc1q, simple, 'sig_ok_bip322');
 add('BIP-322 simple with the smp prefix on bc1q (control)', ADDR.bc1q, `smp${simple}`, 'sig_ok_bip322');
+add('BIP-322 simple on 3… (P2SH-P2WPKH)', ADDR.p2sh, signP2shP2wpkh(message(ADDR.p2sh), KEY), 'sig_ok_bip322');
+add('BIP-322 simple spending a one-leaf bc1p by its script path: key path only', TREE_ADDR,
+    signScriptPath(message(TREE_ADDR), KEY), 'sig_invalid');
 // A P2WPKH witness by the 1… address's own key, over the 1… address's message: P2PKH has no simple form.
 const ownKeyWitness = signMessage(ADDR.bc1q, message(ADDR.p2pkh), KEY);
 add('BIP-322 simple on 1… by its own key', ADDR.p2pkh, ownKeyWitness, 'sig_invalid');
@@ -143,7 +231,7 @@ const vector = {
     id: 'tv35',
     category: 'signature_scheme',
     description:
-        "attestations for burn key #1's addresses whose signature's bytes decide its scheme (SPEC §4): a ful or pof prefix is sig_unsupported_script, 65 bytes without the smp prefix is BIP-137, and anything else BIP-322 simple; a BIP-137 signature verifies (sig_ok_legacy) when the key it recovers derives the address, either key form for 1…, the compressed key for 3… and bc1q, its BIP-86 output key for bc1p, whatever the header's address-type flag says, and is sig_invalid by another key, from an uncompressed key on a segwit address, or with a header above 42; BIP-322 simple verifies (sig_ok_bip322) on bc1q with or without smp and is sig_invalid on 1…, which has no simple form. Each case's code is the signature code a verifier returns",
+        "attestations for burn key #1's addresses whose signature's bytes decide its scheme (SPEC §4): a ful or pof prefix is sig_unsupported_script, 65 bytes without the smp prefix is BIP-137, and anything else BIP-322 simple; a BIP-137 signature verifies (sig_ok_legacy) when the key it recovers derives the address, either key form for 1…, the compressed key for 3… and bc1q, its BIP-86 output key for bc1p, whatever the header's address-type flag says, and is sig_invalid by another key, from an uncompressed key on a segwit address, or with a header above 42; a BIP-137 signature cut to 64 bytes or given a 66th is read as BIP-322 simple; BIP-322 simple verifies (sig_ok_bip322) on bc1q with or without smp and on 3…, and is sig_invalid on 1…, which has no simple form, and on a bc1p spent by a script path, since a bc1p address signs only by its key path (§1). Each case's code is the signature code a verifier returns",
     input: {
         identities: [{ protocol: 'github', identifier: 'conformance' }],
         nonce: NONCE,
