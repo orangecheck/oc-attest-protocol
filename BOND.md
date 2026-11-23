@@ -1,8 +1,8 @@
 ---
 title: OC Attest — Bonds
 status: Draft
-version: 1.1.0-draft
-last_updated: 2026-10-16
+version: 1.2.0-draft
+last_updated: 2026-11-22
 ---
 
 # Bonds **(normative)**
@@ -73,7 +73,8 @@ The id commits to every field (family invariant 4).
 
 **Signature.** A signature by `address`, base64-encoded, checked exactly as for
 attestations (SPEC §4): its bytes decide whether it is BIP-322 simple or a
-legacy BIP-137 signature.
+legacy BIP-137 signature, and it covers the message or the message without its
+final LF (SPEC §4.1).
 
 ## 3. Verification
 
@@ -85,7 +86,10 @@ To verify a bond at tip `H`, a verifier MUST:
 3. At registration, reject a window longer than one hour
    (`bond_window_too_long`) and a message outside its window (`bond_expired`,
    `bond_not_yet_valid`). A later re-check (step 6) ignores the window.
-4. Verify the signature for `address` (`sig_invalid`).
+4. Verify the signature for `address` over the message, or over the message
+   without its final LF, and over no other text (SPEC §4.1, `sig_invalid`).
+   Step 1 still parses the message with its final LF, and `bond_id` is still
+   its hash.
 5. Look up the coin. The output MUST exist (`coin_not_found`), its
    scriptPubKey MUST be `address`'s (`coin_address_mismatch`), it MUST be
    confirmed at some height `h` (`coin_unconfirmed`), and it MUST be unspent
@@ -241,4 +245,5 @@ floors and claim shape above are designed to carry it unchanged.
 (tv24), signatures by a public test key (tv25), a wrong signer, an expired
 window, a window over an hour and a rolled-over time (tv26), keyed nullifiers
 for two audiences under a public test key (tv27), and the floor ladder
-(tv28).
+(tv28). `tv37`: tv25's P2WPKH bond signed without its final LF, which
+verifies with tv25's bond id, and signatures over other texts, which do not.

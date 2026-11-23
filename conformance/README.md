@@ -17,7 +17,7 @@ This vector set covers:
 | Extension sorting + `bond` semantics | `tv14`–`tv16` | Lex sort of ext keys; bond surplus ignored. |
 | Error / rejection cases | `tv17`–`tv20` | Inputs an implementation MUST refuse. |
 | **BIP-322 signature verification** | `tv21`–`tv23` | Real signatures over canonical messages, plus a tamper-detection negative. |
-| Bonds ([BOND.md](../BOND.md)) | `tv24`–`tv28` | The bond message and its id (`tv24`), signatures inside and outside the signing window (`tv25`–`tv26`), keyed nullifiers for two audiences (`tv27`), and the floors an audience sees (`tv28`). |
+| Bonds ([BOND.md](../BOND.md)) | `tv24`–`tv28`, `tv37` | The bond message and its id (`tv24`), signatures inside and outside the signing window (`tv25`–`tv26`), keyed nullifiers for two audiences (`tv27`), the floors an audience sees (`tv28`), and signatures over the bond without its final LF, which verify with its id, and over other texts, which do not (`tv37`). A bond or case whose signature covers a text other than its `message` names it in `signed`. |
 | `bond:` extension values | `tv29` | Which `bond:` values give an amount, and which are `bond_malformed`. |
 | Canonical form (SPEC §7.1 step 1) | `tv30` | Messages validly signed by burn key #1 that are not attestations in canonical form, each `decode_error`, and a canonical control that is not. |
 | Challenge form (SPEC Appendix A.1) | `tv31` | `orangecheck-auth` challenges validly signed by burn key #1 that are not in canonical form, each `malformed`, among them a repeated `audience:` line, an audience holding U+2028 and a time in an extended year, and a canonical control that verifies. The canonical text and that text without its final LF verify with a signature over either, and a signature over a trimmed text that lost a final space is `sig_invalid`. |
@@ -25,6 +25,7 @@ This vector set covers:
 | Values as written (SPEC §2.2) | `tv33` | Attestations validly signed by burn key #1 with one value that whitespace pads: a `bond:` (`bond_malformed`), an `aud:` (`aud_mismatch`), an `expires:` (`expired`), an identity or `issued_at` (`decode_error`) or the address (`bad_request`), and a control that pads nothing. Each case's `builder`, where it has one, says whether a builder writes its identities and extensions or refuses them. |
 | Network prefix (SPEC §7.1 step 3) | `tv34` | Attestations validly signed by burn key #1 for its mainnet, testnet or regtest address: an address of another network than the message selects is `bad_request`, before `network_testmode`, under a padded or capitalised `network:` value too, which selects mainnet; controls on their own network, in test mode where it is testnet's. Each case's `builder` says whether a builder writes it: none but `mainnet`, `testnet` or `signet`, and no address of another network. |
 | Signature scheme (SPEC §4) | `tv35` | Attestations for burn key #1's addresses whose signature's bytes decide its scheme: BIP-137 verifies on `1…` from either key form, on `3…` and `bc1q…` from the compressed key and on `bc1p…` by its BIP-86 key, whatever the header's address-type flag says, and is `sig_invalid` by another key, from an uncompressed key on a segwit address, above header 42 or behind the `smp` prefix. BIP-322 simple verifies on `bc1q…` with or without `smp` and is `sig_invalid` on `1…`. A `ful` or `pof` signature is `sig_unsupported_script`. |
+| Signed text (SPEC §4.1) | `tv36` | Attestations for burn key #1's address whose signature covers the canonical text or that text without its final LF, which verify, or another text, which is `sig_invalid`: a second LF, CRLF, a leading space, or a trim that also drops a space or U+00A0 ending the last value. A message given without its final LF is `decode_error`. |
 
 The signature vectors (`tv21`–`tv23`) use **disclosed burn keys** — private keys published inside `conformance/generate-signatures.mjs` that are never to be used for real funds. They exist only so the vector set stays deterministically reproducible. A new implementation proves its BIP-322 verifier is correct by making `tv21` + `tv22` verify and `tv23` fail.
 
@@ -259,6 +260,24 @@ Every case's signature verifies for the input's `address`. A verifier given the 
 
 Each case's `message` is a canonical attestation for its `address`, with the input's identities, nonce and issue time. A verifier with its clock at `now` returns the case's `code` for the signature (SPEC §4): `sig_ok_legacy`, `sig_ok_bip322`, `sig_invalid` or `sig_unsupported_script`. Whatever scheme a caller names, the signature's bytes decide the check. `conformance/generate-signature-scheme.mjs` regenerates the vector byte for byte.
 
+### Category: `signed_text`
+
+```jsonc
+{
+  "input": {
+    "address": "bc1q...",            // burn key #1, as tv21
+    "now": "2026-04-22T12:00:00Z",   // the verifier's clock
+    "cases": [
+      { "name": "canonical, signed over the canonical text (control)", "message": "orangecheck\n...", "signature": "<base64>", "code": "sig_ok_bip322" },
+      { "name": "canonical, signed without its final LF", "message": "orangecheck\n...", "signed": "orangecheck\n...", "signature": "<base64>", "code": "sig_ok_bip322" }
+    ]
+  },
+  "expected": {}
+}
+```
+
+Each case's signature verifies for `address` over `signed` when the case has one, and over `message` when it does not. A verifier given `address` and `message`, with its clock at `now`, returns the case's `code`: `decode_error` for a message that is not canonical, whatever its signature covers, and otherwise the signature's code (SPEC §4.1), `sig_ok_bip322` or `sig_ok_legacy` for a signature over the canonical text or that text without its final LF and `sig_invalid` for one over any other text. `conformance/generate-signed-text.mjs` regenerates the vector, and `tv37`, byte for byte.
+
 ## Running the vectors
 
 ### TypeScript (`@orangecheck/sdk` >= 0.1.4)
@@ -294,3 +313,4 @@ Read the vectors/ files, run each through the appropriate entry point, assert `e
 - **2026-11-10** — Added `value_as_written` (`tv33`): a verifier reads each value as written, never trimmed, and a builder refuses a padded `bond:` or identity (SPEC §2.2).
 - **2026-11-22** — `challenge_form` (`tv31`) gains four cases: the canonical text and that text without its final LF verify with a signature over either, and a signature over a trimmed text that lost a final space is `sig_invalid`. A case whose signature covers a text other than its `message` names it in `signed` (SPEC Appendix A.1 rule 6).
 - **2026-11-22** — Added `signature_scheme` (`tv35`): a signature's bytes decide its scheme, and a BIP-137 signature verifies on every singlesig address type when the key it recovers derives the address, whatever its header's address-type flag (SPEC §4).
+- **2026-11-22** — Added `signed_text` (`tv36`): an attestation signature over the canonical text or that text without its final LF verifies, and one over any other text is `sig_invalid` (SPEC §4.1). Added `tv37` to `bond_signature`: a bond signature over the bond without its final LF verifies with the bond's id (BOND.md §3 step 4); a bond whose signature covers a text other than its `message` names it in `signed`.

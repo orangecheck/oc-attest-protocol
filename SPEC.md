@@ -96,6 +96,7 @@ Optional **additional** lines follow, each `key: value` on its own line, with a 
 - Each key, core or extension, appears **at most once**. A verifier **MUST** reject a message that repeats a key with `decode_error`: a key signed twice has two values, and two verifiers could read different ones.
 - Each value, core or extension, is **one line**. It holds no C0 control character (U+0000 to U+001F), DEL (U+007F), U+0085, U+2028 or U+2029, and no lone surrogate. A builder **MUST NOT** write such a value, and a verifier **MUST** reject a message that holds one with `decode_error` (vector `tv32`): a wallet or another reader may show a control character or separator as a line break, and so display a line that no verifier reads. An implementation whose strings are UTF-16 **MUST** refuse a lone surrogate before it encodes the message, since an encoder writes U+FFFD in its place and one signature would then cover two strings.
 - A reader takes each value, core or extension, **as written**: every character after the first `: ` on its line, up to the LF. It **MUST NOT** trim it. A value that whitespace pads is not the value inside it: `bond: 5000` followed by a space is `bond_malformed`, an `aud:` ending in U+00A0 does not equal the origin before it, and an `expires:` or `issued_at:` ending in a space is not an RFC-3339 date-time (vector `tv33`). The signer and every verifier then read one value from each signed line.
+- A builder **SHOULD NOT** write a value that begins or ends in whitespace (the characters §2.1.1 lists). The person signing can't see it, and a wallet that trims the text before signing it drops whitespace that ends the last value along with the final LF, so its signature covers another text and is `sig_invalid` (§4.1, vector `tv36`).
 - Entire message (core + extensions) is signed
 - Verifiers **MUST** ignore unknown keys unless local policy requires them
 
@@ -186,6 +187,12 @@ The header's range also names an address type (27–30 uncompressed P2PKH, 31–
 **BIP-322 simple.** A verifier **MUST** accept a valid BIP-322 simple signature for a P2WPKH, P2SH-P2WPKH or single-key P2TR (key path) address. P2PKH has no simple form, so a BIP-322 simple signature for a P2PKH address is `sig_invalid`.
 
 **Result.** A signature that verifies returns `sig_ok_legacy` (BIP-137) or `sig_ok_bip322` (BIP-322 simple). One that does not verify by the scheme its bytes name returns `sig_invalid`. Vector `tv35`.
+
+### 4.1 Signed text **(normative)**
+
+A signature covers the message's canonical bytes (§2), or those bytes without their final LF, which is what a wallet that trims the text before signing it signs. A verifier **MUST** accept a signature over either text and **MUST NOT** accept one over any other. A signature over the message with a second LF, with a CR, with a leading space, or trimmed of whitespace that ends the last value as well as of the final LF, is `sig_invalid`.
+
+Only the signature check reads the second text. The message a verifier is given is still the canonical text with its final LF (§7.1 step 1.b): it reads the values from it and computes the attestation id from it (§3). Issuers still write the final LF (§2). Vector `tv36`.
 
 ---
 
@@ -344,7 +351,7 @@ Given `(addr, msg, sig, scheme)`:
 
 4. **Signature verification** (§4)
    - Choose the scheme by the signature's bytes, never by `scheme`. A `ful` or `pof` signature returns `sig_unsupported_script`.
-   - Verify the signature for `addr` by that scheme (vector `tv35`).
+   - Verify the signature for `addr` by that scheme over `msg`, or over `msg` without its final LF, and over no other text (§4.1, vectors `tv35`, `tv36`).
    - If it does not verify: `sig_invalid`. A valid signature returns `sig_ok_legacy` or `sig_ok_bip322`.
 
 5. **Bonded stake handling**
@@ -565,6 +572,7 @@ ack: I authorize this session under the OrangeCheck auth challenge.
 4. Extension keys MUST be lowercase printable ASCII with no colon or space, MUST NOT be a core key, and MUST appear at most once each, sorted in strictly ascending byte order. Each extension MUST carry a non-empty value.
 5. `expires_at − issued_at` SHOULD be ≤ 10 minutes; implementations MUST reject expired challenges.
 6. **A challenge is valid only in its canonical form.** Every line after the header is `<key>: <value>`. A reader takes the value as every byte after the first `: ` on its line, and does not trim it. No value holds a C0 control character (U+0000 to U+001F), DEL (U+007F), U+0085, U+2028 or U+2029: an issuer MUST NOT write one, and a reader MUST answer `malformed` for one, because a wallet or another reader may show it as a line break and so display lines that a verifier does not read. Nor does a value hold a lone surrogate: an implementation whose strings are UTF-16 MUST refuse one before it encodes the text, since an encoder writes U+FFFD in its place and one signature would then cover two strings. There are no blank lines. Lines end in LF, with no CR anywhere, and the text ends in one LF. `issued_at` and `expires_at` are written `YYYY-MM-DDTHH:MM:SSZ` (UTC, whole seconds, a four-digit year from 0000 to 9999); a reader MUST check that pattern before it parses a time, since a date parser may also read an extended year such as `+010000-01-01T00:00:00Z`. A verifier MUST accept the canonical text, and MUST accept the same text without its final LF (a shell's command substitution drops it) as the same challenge. Whichever of the two it is given, it MUST accept a signature over the canonical text or over that text without its final LF, which is what a wallet that trims the text before signing it signs. It MUST NOT accept a signature over any other text: a trim that also drops a space at the end of the last value leaves a signature over another text, which is `sig_invalid`. It MUST answer `malformed` for any other text it is given, however validly signed, so that every verifier reads the same values from the same signed bytes. A relying party that issued the challenge SHOULD also compare the text it is given byte for byte with the text it issued, rather than the signed bytes, which may lack the final LF. Vector `tv31`.
+7. An issuer **SHOULD NOT** write a value that begins or ends in whitespace (the characters §2.1.1 lists): a wallet that trims the challenge before signing it drops whitespace that ends the last value along with the final LF, and its signature then covers another text (rule 6).
 
 ### A.2 Registered Extensions
 
