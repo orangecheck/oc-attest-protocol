@@ -1,14 +1,14 @@
 ---
 title: OrangeCheck Protocol (OCP)
-status: Informative (design and rationale for SPEC.md, Stable 2.1.0)
-version: 2.1.0
+status: Informative (design and rationale for SPEC.md, Stable 2.2.0)
+version: 2.2.0
 license: MIT
 audience: architects, wallet & verifier implementers, product teams
 ---
 
 # OrangeCheck Protocol (OCP)
 
-> This document explains the design and why. The normative text is [SPEC.md](SPEC.md), Stable, version 2.1.0; where the two differ, SPEC.md governs.
+> This document explains the design and why. The normative text is [SPEC.md](SPEC.md), Stable, version 2.2.0; where the two differ, SPEC.md governs.
 
 *A tiny, Bitcoin-native proof of "skin in the game." Sign one message, prove control of an address, and let anyone recompute sats + time from public chain data. No accounts. No custody. No spend.*
 
