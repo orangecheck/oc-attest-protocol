@@ -13,7 +13,9 @@ existing attestations.
 
 ## [Unreleased]
 
-- _(nothing pending)_
+### Changed
+
+- **§4: the signature's bytes decide its scheme, and BIP-137 is accepted on every singlesig address type.** A verifier MUST choose the check by the signature alone: a `ful` or `pof` prefix is `sig_unsupported_script`, exactly 65 bytes without the `smp` prefix is BIP-137, and anything else is BIP-322 simple, with or without `smp`. A BIP-137 signature MUST verify when the key it recovers derives the address: either key form for P2PKH, the compressed key for P2SH-P2WPKH and P2WPKH, and the compressed key's BIP-86 output key for P2TR. A verifier MUST ignore the address type the header's range names. BIP-322 simple MUST verify for P2WPKH, P2SH-P2WPKH and single-key P2TR; P2PKH has no simple form. The envelope's and the verify URL's `scheme` is a label (§5.1, §5.3), and `invalid_scheme` is reserved (§9). §1 lists P2SH-P2WPKH (`3…`, `2…`) among the address types, A.3's `sig_unsupported_scheme` example is a full or proof-of-funds signature, and §7.1 step 4, `BOND.md`, `PROTOCOL.md`, `INTEGRATION.md`, `NIP_ORANGECHECK.md` and the README say the same. New vector `tv35`. 2.1.0 required no verifier to accept a BIP-322 full or proof-of-funds signature (§9 `sig_unsupported_script`); 2.2.0 names them by their `ful` and `pof` prefixes and reads an unprefixed signature as BIP-322 simple. A verifier that refused a BIP-137 signature on a `3…`, `bc1q…` or `bc1p…` address, checked the header's flag, or chose the check by `scheme` must now follow §4 to conform. Reference implementation: `@orangecheck/sdk`, which has checked signatures this way since 1.16.0.
 
 ## [2.1.0] — 2026-11-22
 

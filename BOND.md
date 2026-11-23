@@ -54,7 +54,8 @@ ack: I back this subject with this coin. It stays in my wallet.
 - `address` is the coin's address, mainnet `bc1…`/`1…`/`3…`, or testnet,
   signet or regtest equivalents. Only addresses that can sign one of §2's
   signatures can bond: P2WPKH, P2SH-P2WPKH and single-key P2TR by BIP-322
-  simple, and P2PKH by BIP-137. Other types parse but never verify.
+  simple or BIP-137, and P2PKH by BIP-137 (SPEC §4). Other types parse but
+  never verify.
 - `vout` is a decimal integer with no leading zeros.
 - `subject` is 1 to 256 printable ASCII characters, no spaces.
 - `issued_at` and `expires_at` bound the **signing window**, not the bond.
@@ -70,8 +71,9 @@ ack: I back this subject with this coin. It stays in my wallet.
 **Bond id.** `bond_id = lowercase_hex(SHA-256(UTF-8 bytes of the message))`.
 The id commits to every field (family invariant 4).
 
-**Signature.** BIP-322 simple by `address`, or a legacy BIP-137 signature when
-`address` is P2PKH, base64-encoded, exactly as for attestations (SPEC §4).
+**Signature.** A signature by `address`, base64-encoded, checked exactly as for
+attestations (SPEC §4): its bytes decide whether it is BIP-322 simple or a
+legacy BIP-137 signature.
 
 ## 3. Verification
 

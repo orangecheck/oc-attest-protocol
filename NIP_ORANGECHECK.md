@@ -63,7 +63,7 @@ The event `content` is the full JSON attestation envelope (see [SPEC §5.3](./SP
 | `d` | ✅ | `<attestation_id>` — SHA-256 of the canonical message, 64 lowercase hex chars. | Parameterised-replaceable identifier. |
 | `t` | ✅ (2) | The Bitcoin address, and the literal `oc-attest`. | Relays index single-letter tags only, so these are what make an attestation findable by address and enumerable. |
 | `address` | ✅ | Bitcoin singlesig address (mainnet default; testnet/signet via `network:` extension in the signed message). | Human-readable; not indexed by relays. |
-| `scheme` | ✅ | `bip322` (preferred) or `legacy` (P2PKH only). | Enables OC events to be distinguished from other kind-30078 traffic. |
+| `scheme` | ✅ | `bip322` (preferred) or `legacy` (BIP-137), a label: the signature's bytes decide how it is checked (SPEC §4). | Enables OC events to be distinguished from other kind-30078 traffic. |
 | `issued_at` | ✅ | RFC-3339 UTC timestamp, matches the signed message. | |
 | `i` | ✖ (0+) | `<protocol>:<identifier>` — one tag per bound handle. | Enables discovery by handle. |
 | `expires` | ✖ | RFC-3339 UTC. Mirrors the optional `expires:` extension in the signed message. | |
@@ -126,7 +126,7 @@ A `nostr:` identity may be bound in npub or hex form. Query both, as above, and 
 
 1. Fetch the event. Verify the NIP-01 Schnorr signature.
 2. Parse `content` as JSON. Verify `sha256(content.message)` equals both the `d` tag and `content.attestation_id`.
-3. Verify `content.signature` against `content.address` and `content.message` using the declared `scheme` (BIP-322 or legacy). Confirm the signed message names the subject you queried (SECURITY.md §4.6), and when querying by identity, that the address backs no other identity on that protocol (§4.7).
+3. Verify `content.signature` against `content.address` and `content.message` by the scheme its bytes name, BIP-322 simple or BIP-137, whatever `scheme` declares (SPEC §4). Confirm the signed message names the subject you queried (SECURITY.md §4.6), and when querying by identity, that the address backs no other identity on that protocol (§4.7).
 4. Recompute metrics from live Bitcoin chain state:
    - `sats_bonded` — sum of confirmed UTXOs, or `bond:` extension value when present.
    - `days_unspent` — floor of days since the oldest bonded UTXO confirmed.

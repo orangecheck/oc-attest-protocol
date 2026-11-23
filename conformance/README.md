@@ -24,6 +24,7 @@ This vector set covers:
 | One-line values (SPEC §2.2) | `tv32` | Attestations validly signed by burn key #1 with a value holding a C0 control, DEL, U+0085, U+2028 or U+2029, in an extension, an identity, the address or issued_at, each `decode_error` and refused by a builder, and a control holding a value outside ASCII. |
 | Values as written (SPEC §2.2) | `tv33` | Attestations validly signed by burn key #1 with one value that whitespace pads: a `bond:` (`bond_malformed`), an `aud:` (`aud_mismatch`), an `expires:` (`expired`), an identity or `issued_at` (`decode_error`) or the address (`bad_request`), and a control that pads nothing. Each case's `builder`, where it has one, says whether a builder writes its identities and extensions or refuses them. |
 | Network prefix (SPEC §7.1 step 3) | `tv34` | Attestations validly signed by burn key #1 for its mainnet, testnet or regtest address: an address of another network than the message selects is `bad_request`, before `network_testmode`, under a padded or capitalised `network:` value too, which selects mainnet; controls on their own network, in test mode where it is testnet's. Each case's `builder` says whether a builder writes it: none but `mainnet`, `testnet` or `signet`, and no address of another network. |
+| Signature scheme (SPEC §4) | `tv35` | Attestations for burn key #1's addresses whose signature's bytes decide its scheme: BIP-137 verifies on `1…` from either key form, on `3…` and `bc1q…` from the compressed key and on `bc1p…` by its BIP-86 key, whatever the header's address-type flag says, and is `sig_invalid` by another key, from an uncompressed key on a segwit address, above header 42 or behind the `smp` prefix. BIP-322 simple verifies on `bc1q…` with or without `smp` and is `sig_invalid` on `1…`. A `ful` or `pof` signature is `sig_unsupported_script`. |
 
 The signature vectors (`tv21`–`tv23`) use **disclosed burn keys** — private keys published inside `conformance/generate-signatures.mjs` that are never to be used for real funds. They exist only so the vector set stays deterministically reproducible. A new implementation proves its BIP-322 verifier is correct by making `tv21` + `tv22` verify and `tv23` fail.
 
@@ -238,6 +239,26 @@ Every case's signature verifies for the input's `address`. A case's `address` or
 
 Every case's signature verifies for the input's `address`. A verifier given the input's `address` and `expected_aud`, with its clock at `now`, reads each value as written (SPEC §2.2) and answers `reason`, the first of `decode_error`, `bad_request`, `aud_mismatch`, `expired` and `bond_malformed` it returns, or null for the control. A reader that trims would take each padded value as the one inside it. Where a case has `builder`, a builder given its `identities` and `extensions`, with the input's `address`, `nonce` and `issued_at`, writes `message` byte for byte (`writes`) or refuses them (`refuses`: a padded `bond:` or identity).
 
+### Category: `signature_scheme`
+
+```jsonc
+{
+  "input": {
+    "identities": [{ "protocol": "github", "identifier": "conformance" }],
+    "nonce": "0011223344556677889900aabbccddee",
+    "issued_at": "2026-04-22T12:00:00Z",
+    "now": "2026-04-22T12:00:00Z",   // the verifier's clock
+    "cases": [
+      { "name": "BIP-137 header 31 on bc1q from the compressed key", "address": "bc1q...", "message": "orangecheck\n...", "signature": "<base64>", "code": "sig_ok_legacy" },
+      { "name": "BIP-322 simple on 1… by its own key", "address": "1...", "message": "orangecheck\n...", "signature": "<base64>", "code": "sig_invalid" }
+    ]
+  },
+  "expected": {}
+}
+```
+
+Each case's `message` is a canonical attestation for its `address`, with the input's identities, nonce and issue time. A verifier with its clock at `now` returns the case's `code` for the signature (SPEC §4): `sig_ok_legacy`, `sig_ok_bip322`, `sig_invalid` or `sig_unsupported_script`. Whatever scheme a caller names, the signature's bytes decide the check. `conformance/generate-signature-scheme.mjs` regenerates the vector byte for byte.
+
 ## Running the vectors
 
 ### TypeScript (`@orangecheck/sdk` >= 0.1.4)
@@ -272,3 +293,4 @@ Read the vectors/ files, run each through the appropriate entry point, assert `e
 - **2026-11-09** — Added `value_form` (`tv32`): an attestation with a value that is not one line is `decode_error`, and a builder refuses to write it (SPEC §2.2).
 - **2026-11-10** — Added `value_as_written` (`tv33`): a verifier reads each value as written, never trimmed, and a builder refuses a padded `bond:` or identity (SPEC §2.2).
 - **2026-11-22** — `challenge_form` (`tv31`) gains four cases: the canonical text and that text without its final LF verify with a signature over either, and a signature over a trimmed text that lost a final space is `sig_invalid`. A case whose signature covers a text other than its `message` names it in `signed` (SPEC Appendix A.1 rule 6).
+- **2026-11-22** — Added `signature_scheme` (`tv35`): a signature's bytes decide its scheme, and a BIP-137 signature verifies on every singlesig address type when the key it recovers derives the address, whatever its header's address-type flag (SPEC §4).

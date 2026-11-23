@@ -20,10 +20,11 @@ This document defines the **normative** requirements for producing, publishing, 
 - **Attestation** — A cryptographically signed proof of Bitcoin address control with bound identities
 - **Attestation ID** — Deterministic identifier: `SHA-256(canonical_message)` encoded as lowercase hex (64 chars)
 - **Address** — Bitcoin singlesig address:
-  - **Mainnet:** `P2WPKH (bc1q…)`, `P2TR (bc1p…)`, or `P2PKH (1…)` (legacy compat)
-  - **Testnet/Signet:** `P2WPKH (tb1q…)`, `P2TR (tb1p…)`, or `P2PKH (m…/n…)` (legacy compat)
+  - **Mainnet:** `P2WPKH (bc1q…)`, `P2TR (bc1p…)`, `P2SH-P2WPKH (3…)`, or `P2PKH (1…)`
+  - **Testnet/Signet:** `P2WPKH (tb1q…)`, `P2TR (tb1p…)`, `P2SH-P2WPKH (2…)`, or `P2PKH (m…/n…)`
+  - A `3…` or `2…` address signs only as P2SH-P2WPKH, one key nested in P2SH, and a `bc1p…` or `tb1p…` address only by its key path (§4)
 - **Message** — canonical UTF‑8 text per §2
-- **Scheme** — one of: `bip322` (preferred), `legacy` (P2PKH only)
+- **Scheme** — how a signature is checked: `bip322` (BIP-322 simple) or `legacy` (BIP-137). The signature's bytes decide it (§4); a `scheme` field or parameter is a label
 - **UTXO** — confirmed, unspent transaction output at `addr` at verification time
 - **RP** — relying party (site/app interpreting the attestation)
 - **Identity Binding** — Cryptographic link between Bitcoin address and external identity (Nostr, DNS, Twitter, GitHub, etc.)
@@ -167,10 +168,24 @@ attestation_id = SHA-256(canonical_message)
 
 ## 4) Signature Schemes **(normative)**
 
-- `scheme = "bip322"` — **MUST** be attempted first for all addresses
-- `scheme = "legacy"` — **MAY** be accepted *only* for `P2PKH (1…)` addresses
+A signature is base64, or hex (§5.1). Its bytes decide its scheme. A verifier **MUST** choose the check by them alone, and **MUST NOT** choose it by the address or by a `scheme` value (§5):
 
-If neither verifies `(msg, addr)`, the attestation is **InvalidSignature**. If `scheme` is not recognized, return **InvalidScheme**.
+1. A signature that begins `ful` or `pof`, a BIP-322 full or proof-of-funds signature, is not supported: `sig_unsupported_script`.
+2. A signature that decodes to exactly 65 bytes, without the `smp` prefix, is a legacy BIP-137 (`signmessage`) signature.
+3. Any other signature is BIP-322 simple, with or without the `smp` prefix.
+
+**BIP-137.** The first byte is the header, from 27 to 42, and `(header − 27) mod 4` is the recovery id. A verifier recovers the public key from the signature over the double SHA-256 of `"\x18Bitcoin Signed Message:\n"`, the message's length in bytes as a CompactSize and the message. It **MUST** accept the signature when that key derives `addr`, and only then:
+
+- P2PKH: from the compressed or the uncompressed key;
+- P2SH-P2WPKH: from the compressed key, as the P2SH of `0x0014 ‖ hash160(key)`;
+- P2WPKH: from the compressed key;
+- P2TR: as the BIP-86 output key of the compressed key, a key path with no script tree.
+
+The header's range also names an address type (27–30 uncompressed P2PKH, 31–34 compressed P2PKH, 35–38 P2SH-P2WPKH, 39–42 P2WPKH), and wallets do not agree on it. A verifier **MUST** ignore it: the recovered key decides. No segwit or taproot address is derived from the uncompressed key.
+
+**BIP-322 simple.** A verifier **MUST** accept a valid BIP-322 simple signature for a P2WPKH, P2SH-P2WPKH or single-key P2TR (key path) address. P2PKH has no simple form, so a BIP-322 simple signature for a P2PKH address is `sig_invalid`.
+
+**Result.** A signature that verifies returns `sig_ok_legacy` (BIP-137) or `sig_ok_bip322` (BIP-322 simple). One that does not verify by the scheme its bytes name returns `sig_invalid`. Vector `tv35`.
 
 ---
 
@@ -183,8 +198,8 @@ If neither verifies `(msg, addr)`, the attestation is **InvalidSignature**. If `
 ```
 
 - `msg` — base64url (padding optional) of the **entire** message (core + extensions)
-- `sig` — scheme‑specific string (base64/hex)
-- `scheme` — `bip322` or `legacy`
+- `sig` — the signature, base64 or hex (§4)
+- `scheme` — `bip322` or `legacy`, a label: the signature's bytes decide how it is checked (§4)
 
 ### 5.2 Verify URL (by attestation ID)
 
@@ -224,7 +239,9 @@ Verifiers **MUST** support lookup by attestation ID. Implementation:
 **Signed fields.** Only `message` and `signature` travel under the signature.
 `attestation_id` is the SHA-256 of `message`, and `address`, `identities`,
 `issued_at`, `expires_at` and `message_b64url` are copies of what the message
-says. Anyone can republish an envelope with those copies changed. A verifier
+says. `scheme` is a label for the signature's scheme, which its bytes decide: a
+verifier **MUST NOT** choose the check by it, or fail a signature for it (§4).
+Anyone can republish an envelope with those copies changed. A verifier
 **MUST** recompute `attestation_id` from `message` and **MUST** read the
 address, identities, issue time and expiry from `message` itself (§2.1, §2.2);
 it **MUST NOT** use, sort by or return the envelope's copies. Where copies of
@@ -325,11 +342,10 @@ Given `(addr, msg, sig, scheme)`:
    - Otherwise use mainnet, whatever else a `network:` value is (values are read as written, §2.2)
    - Address prefix MUST match selected network: an `addr` that decodes as another network's address (a `tb1…`, `m…` or `n…` address under mainnet, a `bc1…` or `1…` address under testnet or signet) returns `bad_request` (vector `tv34`), before any Policy code such as `network_testmode`
 
-4. **Signature verification**
-   - If `scheme=bip322`, attempt BIP‑322 verification
-   - Else if `scheme=legacy` and `addr` is `P2PKH`, attempt classic `signmessage`
-   - Else: **InvalidScheme**
-   - On failure: **InvalidSignature**
+4. **Signature verification** (§4)
+   - Choose the scheme by the signature's bytes, never by `scheme`. A `ful` or `pof` signature returns `sig_unsupported_script`.
+   - Verify the signature for `addr` by that scheme (vector `tv35`).
+   - If it does not verify: `sig_invalid`. A valid signature returns `sig_ok_legacy` or `sig_ok_bip322`.
 
 5. **Bonded stake handling**
    - Fetch **confirmed, unspent UTXOs** for `addr`.
@@ -478,7 +494,7 @@ When displaying scores:
 **Transport / Input**  
 - `bad_request` (missing params, an `addr` that is not the message's `address:` value, §7.1 step 1.e, or an `addr` of another network than the one the message selects, step 3)  
 - `decode_error` (base64url or UTF‑8)  
-- `invalid_scheme`
+- `invalid_scheme` (reserved: a verifier does not choose the check by `scheme`, §4)
 
 Verifiers **SHOULD** map codes to human‑readable strings in UI and MAY expose raw codes via API.
 
@@ -498,7 +514,7 @@ An implementation **conforms** to OCP v0 if:
 - **Issuer** produces canonical messages per §2.  
 - **Verifier** validates & computes per §5 and emits codes from §9.  
 - Unknown extensions are ignored safely, unless RP policy opts in.  
-- `scheme` handling matches §3.
+- `scheme` handling matches §4.
 
 ---
 
@@ -565,7 +581,7 @@ Verifiers MUST fail with a specific reason. Recommended codes:
 - `expired` — `now > expires_at`.
 - `not_yet_valid` — `now < issued_at` (clock skew).
 - `sig_invalid` — signature does not verify against `address`.
-- `sig_unsupported_scheme` — e.g., `legacy` requested for a non-P2PKH address.
+- `sig_unsupported_scheme` — a BIP-322 full or proof-of-funds signature (`ful` or `pof`, §4).
 - `nonce_mismatch` — caller-supplied `expectedNonce` disagrees with the message's nonce.
 - `audience_mismatch` / `purpose_mismatch` — caller-supplied expected value disagrees.
 

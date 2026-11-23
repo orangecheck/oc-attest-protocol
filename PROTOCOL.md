@@ -44,7 +44,7 @@ In typical flows, Subject and Issuer are the same browser session; the wallet pe
 
 A single **address-control** claim binds:
 
-- A **Bitcoin mainnet singlesig address** (`P2WPKH`, `P2TR`, or legacy `P2PKH`).
+- A **Bitcoin mainnet singlesig address** (`P2WPKH`, `P2TR`, `P2SH-P2WPKH`, or legacy `P2PKH`).
 - An optional set of **identity hints** (`nostr:npub…`, `github:user`, `dns:domain`, `twitter:@handle`).
 - Optional **signed extensions** (audience, bond, expiry, network, scope).
 
@@ -86,7 +86,7 @@ When `bond:` is used, the proof fails if confirmed balance < bond. Spending old 
 - **No custody.** The protocol never requires moving coins.
 - **Transparency.** The address is visible so any verifier can recompute.
 - **Determinism.** The message is strictly canonicalized; any deviation invalidates signatures.
-- **Compatibility.** Prefer **BIP-322**; allow legacy `signmessage` *only* for `1…` (P2PKH) addresses.
+- **Compatibility.** Prefer **BIP-322**. A legacy `signmessage` (BIP-137) signature verifies on every singlesig address type when the key it recovers derives the address (SPEC §4). The signature's bytes, not a label, decide which check runs.
 
 ## 7) Security & Privacy
 

@@ -72,7 +72,7 @@ That's it. That's the integration surface.
 
 1. Open `https://attest.ochk.io/create` and paste your address (or connect wallet).
 2. Add optional handles — Nostr npub, GitHub username, DNS domain, X handle.
-3. Sign the one-line message with **BIP-322** (preferred) or legacy `signmessage` (P2PKH only).
+3. Sign the one-line message with **BIP-322** (preferred) or legacy `signmessage` (BIP-137).
 4. Your proof is published to Nostr relays and gets a shareable URL.
 
 The signed message is deterministic, human-readable, and exactly this:
@@ -173,7 +173,7 @@ Bitcoin signatures are cryptographically unforgeable. The chain state is publicl
 The attestation becomes `bond_insufficient` (if `bond:` was set) or `bond_zero` (if not). Any verifier will report this on next check. There is no grace period — it's live chain state.
 
 **Which wallets?**
-Anything that signs BIP-322. Sparrow, Electrum, Bitcoin Core, most hardware wallets via PSBT. Legacy `signmessage` works for `1…` addresses.
+Anything that signs BIP-322. Sparrow, Electrum, Bitcoin Core, most hardware wallets via PSBT. Legacy `signmessage` (BIP-137) works on `1…`, `3…`, `bc1q…` and `bc1p…` addresses (SPEC §4).
 
 **Why Bitcoin?**
 Because the opportunity-cost-of-holding is real, measurable, and adversary-agnostic. Ethereum gas is volatile; other-chain reserves aren't credibly neutral. Bitcoin UTXOs give us the cleanest economic signal on the open internet.

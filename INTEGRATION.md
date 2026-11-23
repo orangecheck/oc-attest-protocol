@@ -85,8 +85,10 @@ const signature = await wallet.signMessage(message, 'bip322');
 ```
 
 **Signing Schemes:**
-- `bip322` — Preferred, works with all address types
-- `legacy` — Only for P2PKH addresses (`1...`)
+- `bip322` — BIP-322 simple, for P2WPKH, P2SH-P2WPKH and P2TR addresses
+- `legacy` — BIP-137 `signmessage`, for any of those and for P2PKH (`1...`)
+
+A verifier tells the two apart by the signature's bytes (SPEC §4), so the `scheme` you record is a label.
 
 ### Step 3: Create Attestation Envelope
 
