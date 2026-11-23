@@ -16,7 +16,13 @@
  * built from the uncompressed key never does. A BIP-137 signature cut to 64
  * bytes or given a 66th is read as BIP-322 simple. P2PKH has no BIP-322 simple
  * form, and a bc1p address signs only by its key path (§1), so a valid
- * script-path spend of a one-leaf tree is sig_invalid. Burn key #2 signs each
+ * script-path spend of a one-leaf tree is sig_invalid. BIP-322 holds a simple
+ * signature to a transaction's rules, so a high S, a size that is not a
+ * minimal CompactSize, a byte after the witness stack, and on bc1p an explicit
+ * 0x00 hash type, an annex or an empty second item are sig_invalid; a key-path
+ * bc1p signature is the control. A BIP-137 signature with a high S verifies, as
+ * Bitcoin Core's verifymessage takes it. These rows need @orangecheck/bip322
+ * 1.2.0 or later to check. Burn key #2 signs each
  * BIP-137 case's message for the "another key" cases. A case's code is the
  * signature code a verifier returns.
  *
@@ -83,6 +89,8 @@ const message = (address) =>
     ].join('\n') + '\n';
 
 // BIP-137: header byte (base + recovery id), then r and s, over the signed-message hash.
+// secp256k1's group order.
+const N = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
 const bip137 = (text, key, base) => {
     const bytes = new TextEncoder().encode(text);
     if (bytes.length > 0xffff) throw new Error('message too long for a three-byte length');
@@ -116,10 +124,10 @@ const simpleSignature = (stack) =>
     Buffer.from(cat(compactSize(stack.length), ...stack.flatMap((item) => [compactSize(item.length), item]))).toString('base64');
 
 // BIP-322 simple for P2SH-P2WPKH: the P2WPKH witness, over the BIP-143 sighash of to_sign
-// spending to_spend's P2SH output.
-const signP2shP2wpkh = (text, key) => {
+// spending to_spend's P2SH output. The address is addressKey's; the witness is key's.
+const signP2shP2wpkh = (text, key, addressKey = key) => {
     const pubkey = secp256k1.getPublicKey(hex(key), true);
-    const program = cat([0x00, 0x14], hash160(pubkey));
+    const program = cat([0x00, 0x14], hash160(secp256k1.getPublicKey(hex(addressKey), true)));
     const outpoint = toSpendOutpoint(text, cat([0xa9, 0x14], hash160(program), [0x87]));
     const scriptCode = cat([0x19, 0x76, 0xa9, 0x14], hash160(pubkey), [0x88, 0xac]);
     const sighash = sha256d(cat(ZERO4, sha256d(outpoint), sha256d(ZERO4), outpoint, scriptCode, ZERO8, ZERO4,
@@ -213,17 +221,81 @@ for (const [key, form, base] of LEGACY) {
     add(`BIP-137 header ${header} on 1… cut to 64 bytes`, ADDR.p2pkh, bytes.subarray(0, 64).toString('base64'), 'sig_invalid');
     add(`BIP-137 header ${header} on 1… with a 66th byte`, ADDR.p2pkh, Buffer.concat([bytes, Buffer.from([0x00])]).toString('base64'), 'sig_invalid');
 }
+{
+    // (r, n − s) with the other y parity recovers the same key; BIP-137, as Bitcoin Core's verifymessage, takes it.
+    const { header, signature } = bip137(message(ADDR.bc1q), KEY, 39);
+    const bytes = Buffer.from(signature, 'base64');
+    const s = BigInt('0x' + bytes.subarray(33).toString('hex'));
+    const high = Buffer.from((N - s).toString(16).padStart(64, '0'), 'hex');
+    const other = 39 + ((header - 39) ^ 1);
+    const flipped = Buffer.concat([Buffer.from([other]), bytes.subarray(1, 33), high]).toString('base64');
+    add(`BIP-137 header ${other} on bc1q with a high S: BIP-137 is not held to a low S`, ADDR.bc1q, flipped, 'sig_ok_legacy');
+}
 
 const simple = signMessage(ADDR.bc1q, message(ADDR.bc1q), KEY);
 add('BIP-322 simple on bc1q (control)', ADDR.bc1q, simple, 'sig_ok_bip322');
 add('BIP-322 simple with the smp prefix on bc1q (control)', ADDR.bc1q, `smp${simple}`, 'sig_ok_bip322');
 add('BIP-322 simple on 3… (P2SH-P2WPKH)', ADDR.p2sh, signP2shP2wpkh(message(ADDR.p2sh), KEY), 'sig_ok_bip322');
+// A valid signature by another key over the 3… address's to_spend: the witness key must be the one it commits to.
+add('BIP-322 simple on 3… (P2SH-P2WPKH) with a witness by another key', ADDR.p2sh,
+    signP2shP2wpkh(message(ADDR.p2sh), OTHER_KEY, KEY), 'sig_invalid');
 add('BIP-322 simple spending a one-leaf bc1p by its script path: key path only', TREE_ADDR,
     signScriptPath(message(TREE_ADDR), KEY), 'sig_invalid');
 // A P2WPKH witness by the 1… address's own key, over the 1… address's message: P2PKH has no simple form.
 const ownKeyWitness = signMessage(ADDR.bc1q, message(ADDR.p2pkh), KEY);
 add('BIP-322 simple on 1… by its own key', ADDR.p2pkh, ownKeyWitness, 'sig_invalid');
 add('BIP-322 simple with the smp prefix on 1… by its own key', ADDR.p2pkh, `smp${ownKeyWitness}`, 'sig_invalid');
+// BIP-322 checks a simple signature as a transaction's (§4): the witness is the whole signature,
+// an ECDSA signature has a low S and SIGHASH_ALL, and a Schnorr one is 64 bytes or 65 ending in 0x01.
+const stackOf = (signature) => {
+    const b = Buffer.from(signature, 'base64');
+    const items = [];
+    let at = 1;
+    for (let i = 0; i < b[0]; i++) {
+        items.push(b.subarray(at + 1, at + 1 + b[at]));
+        at += 1 + b[at];
+    }
+    if (at !== b.length) throw new Error('not a short witness');
+    return items;
+};
+const derInt = (n) => {
+    let h = n.toString(16);
+    if (h.length % 2) h = '0' + h;
+    return /^[89a-f]/.test(h) ? '00' + h : h;
+};
+const highS = (signature) => {
+    const [sig, pubkey] = stackOf(signature);
+    const der = sig.subarray(0, -1);
+    const rLen = der[3];
+    const r = der.subarray(4, 4 + rLen);
+    const s = BigInt('0x' + Buffer.from(der.subarray(6 + rLen)).toString('hex'));
+    const high = hex(derInt(N - s));
+    if (N - s <= N / 2n) throw new Error('S was not low');
+    return simpleSignature([cat([0x30, 4 + r.length + high.length, 0x02, r.length], r, [0x02, high.length], high, [0x01]), pubkey]);
+};
+const trailingByte = (signature) => Buffer.concat([Buffer.from(signature, 'base64'), Buffer.from([0x00])]).toString('base64');
+const simpleP2sh = signP2shP2wpkh(message(ADDR.p2sh), KEY);
+const simpleTr = signMessage(ADDR.bc1p, message(ADDR.bc1p), KEY, { auxRand: new Uint8Array(32) });
+const [trSig] = stackOf(simpleTr);
+if (trSig.length !== 64) throw new Error('the bc1p control is not a 64-byte key-path signature');
+add('BIP-322 simple on bc1p by its key path (control)', ADDR.bc1p, simpleTr, 'sig_ok_bip322');
+add('BIP-322 simple on bc1q with a high S', ADDR.bc1q, highS(simple), 'sig_invalid');
+add('BIP-322 simple on 3… (P2SH-P2WPKH) with a high S', ADDR.p2sh, highS(simpleP2sh), 'sig_invalid');
+add('BIP-322 simple on bc1q with a byte after the witness stack', ADDR.bc1q, trailingByte(simple), 'sig_invalid');
+add('BIP-322 simple on 3… (P2SH-P2WPKH) with a byte after the witness stack', ADDR.p2sh, trailingByte(simpleP2sh), 'sig_invalid');
+add('BIP-322 simple on bc1p with a byte after the witness stack', ADDR.bc1p, trailingByte(simpleTr), 'sig_invalid');
+add('BIP-322 simple on bc1p with an explicit 0x00 hash type', ADDR.bc1p, simpleSignature([cat(trSig, [0x00])]), 'sig_invalid');
+add('BIP-322 simple on bc1p with an annex', ADDR.bc1p, simpleSignature([trSig, Uint8Array.of(0x50)]), 'sig_invalid');
+add('BIP-322 simple on bc1p with an empty second item', ADDR.bc1p, simpleSignature([trSig, new Uint8Array(0)]), 'sig_invalid');
+{
+    // A transaction writes each count and length as a minimal CompactSize; 0xfd and two bytes is for 253 and up.
+    const b = Buffer.from(simple, 'base64');
+    add('BIP-322 simple on bc1q with its item count not a minimal CompactSize', ADDR.bc1q,
+        Buffer.concat([Buffer.from([0xfd, b[0], 0x00]), b.subarray(1)]).toString('base64'), 'sig_invalid');
+    const t = Buffer.from(simpleTr, 'base64');
+    add('BIP-322 simple on bc1p with its signature length not a minimal CompactSize', ADDR.bc1p,
+        Buffer.concat([t.subarray(0, 1), Buffer.from([0xfd, t[1], 0x00]), t.subarray(2)]).toString('base64'), 'sig_invalid');
+}
 add('the ful prefix (BIP-322 full) on bc1q', ADDR.bc1q, `ful${simple}`, 'sig_unsupported_script');
 add('the pof prefix (BIP-322 proof of funds) on bc1q', ADDR.bc1q, `pof${simple}`, 'sig_unsupported_script');
 
@@ -231,7 +303,7 @@ const vector = {
     id: 'tv35',
     category: 'signature_scheme',
     description:
-        "attestations for burn key #1's addresses whose signature's bytes decide its scheme (SPEC §4): a ful or pof prefix is sig_unsupported_script, 65 bytes without the smp prefix is BIP-137, and anything else BIP-322 simple; a BIP-137 signature verifies (sig_ok_legacy) when the key it recovers derives the address, either key form for 1…, the compressed key for 3… and bc1q, its BIP-86 output key for bc1p, whatever the header's address-type flag says, and is sig_invalid by another key, from an uncompressed key on a segwit address, or with a header above 42; a BIP-137 signature cut to 64 bytes or given a 66th is read as BIP-322 simple; BIP-322 simple verifies (sig_ok_bip322) on bc1q with or without smp and on 3…, and is sig_invalid on 1…, which has no simple form, and on a bc1p spent by a script path, since a bc1p address signs only by its key path (§1). Each case's code is the signature code a verifier returns",
+        "attestations for burn key #1's addresses whose signature's bytes decide its scheme (SPEC §4): a ful or pof prefix is sig_unsupported_script, 65 bytes without the smp prefix is BIP-137, and anything else BIP-322 simple; a BIP-137 signature verifies (sig_ok_legacy) when the key it recovers derives the address, either key form for 1…, the compressed key for 3… and bc1q, its BIP-86 output key for bc1p, whatever the header's address-type flag says, and is sig_invalid by another key, from an uncompressed key on a segwit address, or with a header above 42; a BIP-137 signature cut to 64 bytes or given a 66th is read as BIP-322 simple; BIP-322 simple verifies (sig_ok_bip322) on bc1q with or without smp and on 3…, and on bc1p by its key path, and is sig_invalid on 1…, which has no simple form, on 3… with a witness by a key the address does not commit to, on a bc1p spent by a script path, since a bc1p address signs only by its key path (§1), and wherever it breaks a rule BIP-322 holds a transaction's signature to: a high S on bc1q or 3…, a size that is not a minimal CompactSize, a byte after the witness stack, or on bc1p an explicit 0x00 hash type, an annex or an empty second item. A BIP-137 signature is not held to a low S. Each case's code is the signature code a verifier returns",
     input: {
         identities: [{ protocol: 'github', identifier: 'conformance' }],
         nonce: NONCE,

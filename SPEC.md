@@ -182,9 +182,15 @@ A signature is base64, or hex (§5.1). Its bytes decide its scheme. A verifier *
 - P2WPKH: from the compressed key;
 - P2TR: as the BIP-86 output key of the compressed key, a key path with no script tree.
 
-The header's range also names an address type (27–30 uncompressed P2PKH, 31–34 compressed P2PKH, 35–38 P2SH-P2WPKH, 39–42 P2WPKH), and wallets do not agree on it. A verifier **MUST** ignore it: the recovered key decides. No segwit or taproot address is derived from the uncompressed key.
+The header's range also names an address type (27–30 uncompressed P2PKH, 31–34 compressed P2PKH, 35–38 P2SH-P2WPKH, 39–42 P2WPKH), and wallets do not agree on it. A verifier **MUST** ignore it: the recovered key decides. No segwit or taproot address is derived from the uncompressed key. A BIP-137 signature is not a transaction's, and a verifier **MUST** accept one with a high S, as Bitcoin Core's `verifymessage` does: `(r, n − s)` under the other recovery id recovers the same key.
 
-**BIP-322 simple.** A verifier **MUST** accept a valid BIP-322 simple signature for a P2WPKH, P2SH-P2WPKH or single-key P2TR (key path) address. P2PKH has no simple form, so a BIP-322 simple signature for a P2PKH address is `sig_invalid`.
+**BIP-322 simple.** A verifier **MUST** accept a valid BIP-322 simple signature for a P2WPKH, P2SH-P2WPKH or single-key P2TR (key path) address. P2PKH has no simple form, so a BIP-322 simple signature for a P2PKH address is `sig_invalid`. BIP-322 checks the signature as a transaction's, and a verifier **MUST** hold it to these rules:
+
+- The witness is the whole signature, serialized as a transaction's: its item count and each item's length are minimal CompactSizes, and no bytes follow the stack. For P2WPKH and P2SH-P2WPKH it is exactly two items, a signature and a 33-byte compressed key. For P2TR it is exactly one item, the key-path signature, with no annex.
+- An ECDSA signature is strict DER (BIP-66), has a low S (BIP-146: S at most half the curve order) and ends in SIGHASH_ALL (`0x01`).
+- A Schnorr signature is 64 bytes, SIGHASH_DEFAULT, or 65 bytes ending in SIGHASH_ALL (`0x01`).
+
+A signature that breaks any of them is `sig_invalid`, even one a node's script check would accept, such as a high S or an annex.
 
 **Result.** A signature that verifies returns `sig_ok_legacy` (BIP-137) or `sig_ok_bip322` (BIP-322 simple). One that does not verify by the scheme its bytes name returns `sig_invalid`. Vector `tv35`.
 
