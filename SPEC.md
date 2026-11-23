@@ -548,9 +548,9 @@ what it pins down and the schema of its category.
 
 ---
 
-## 14) Appendix A — Signed-Challenge Auth **(informative)**
+## 14) Appendix A — Signed-Challenge Auth **(normative)**
 
-OrangeCheck defines a sibling wire format for one-shot auth flows ("prove you control this address right now") that deliberately cannot be confused with a reputation attestation. An RP issues a short-lived challenge, the holder signs it BIP-322, and the RP binds the proven address to a session. Live reference implementation at [`ochk.io/signin`](https://ochk.io/signin) + [`/api/auth/*`](https://ochk.io/docs/api-reference/auth-host).
+OrangeCheck defines a sibling wire format for one-shot auth flows ("prove you control this address right now") that deliberately cannot be confused with a reputation attestation. An RP issues a short-lived challenge, the holder signs it (§4), and the RP binds the proven address to a session. A.1 to A.3 are normative; A.4 is informative. Live reference implementation at [`ochk.io/signin`](https://ochk.io/signin) + [`/api/auth/*`](https://ochk.io/docs/api-reference/auth-host).
 
 ### A.1 Challenge Message
 
@@ -593,7 +593,7 @@ Verifiers MUST fail with a specific reason. Recommended codes:
 - `nonce_mismatch` — caller-supplied `expectedNonce` disagrees with the message's nonce.
 - `audience_mismatch` / `purpose_mismatch` — caller-supplied expected value disagrees.
 
-### A.4 Why a Separate Wire Format
+### A.4 Why a Separate Wire Format **(informative)**
 
 Attestations (SPEC §2) and auth challenges (this appendix) have opposite lifetimes and risk profiles. An attestation is content-addressed and meant to be long-lived and discoverable; an auth challenge is nonce-addressed and must not be replayable. Using the *same* header literal for both would let an attacker replay an old attestation signature as a login, or vice versa. The `orangecheck-auth` vs `orangecheck` split closes that door at the grammar level — no shared parser path, no ambiguity.
 
