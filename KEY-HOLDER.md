@@ -205,6 +205,10 @@ You check the proof against your own header chain and use the height it
 attests. An anchor at or below the record's own `since_height` cannot be,
 and is refused (`bad_anchor`).
 
+Copies of one record may carry different proofs. The earliest anchor among
+the copies that verify is the record's anchor, whatever order they were read
+in: a later proof of the same text shows nothing earlier.
+
 A takeover's anchor is the block by which the person held the key. Its
 `since_height` is the block before which nobody could have made it.
 
@@ -327,7 +331,9 @@ wallet's `t` tag (§9), then:
   refused.
 - **Ignore noise.** A copy its own keys did not sign is ignored. A link both
   keys signed, or an unlink signed by the wallet or by its link's identity,
-  counts once any copy verifies; if none does, the wallet is refused.
+  counts once any copy verifies; if none does, the wallet is refused. Copies
+  of one unlink may be signed by different keys: it is signed by every key
+  that signed a copy that verifies.
 - **Anchors order links.** A link counts from its anchor; one not yet
   anchored does not count yet. One identity at a time, in anchor order: a
   link anchored while another is in force never counts, not even after that
