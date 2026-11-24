@@ -1,7 +1,7 @@
 ---
 title: OrangeCheck — Key Holder Records (proposal)
 status: Draft (proposal · not yet normative)
-version: 1.0-draft-1
+version: 1.0-draft-2
 date: 2026-11-24
 companion-to: SPEC.md
 audience: engineers building ochk.io accounts, and every verifier of a signature by an ochk.io address
@@ -26,6 +26,10 @@ every change of holder by Bitcoin anchors. It also states the rule every
 verifier applies: a signature by a key orangecheck held is never read as the
 person's.
 
+No money is kept under the identity key, so its weight starts at zero. A
+wallet link (§2.6) lets the coins at another of the person's addresses count
+for the identity, signed by both keys and checked offline.
+
 ## 1. Words
 
 - **Key holder.** Whoever holds an address's identity key: `orangecheck` or
@@ -39,6 +43,9 @@ person's.
 - **Anchor.** The block height an OpenTimestamps proof of a record's id, or
   of a signed artifact, attests, as checked by the verifier against its own
   header chain.
+- **Wallet.** Another address of the person's whose coins count for the
+  identity through a wallet link (§2.6). Not a bond: `BOND.md`'s bond backs
+  an account privately; a wallet link is public.
 
 Unlike `FEDERATION-CUSTODY.md` §2, nothing here adds a field to the
 attestation envelope. The records stand beside attestations, signed and
@@ -101,10 +108,12 @@ binding: <the binding's id>
 issuer: bc1q…
 since_height: <n>
 since_block: <64 hex>
-reason: wallet_linked | merged | deleted | withdrawn
+reason: own_wallet | merged | deleted | withdrawn
 ```
 
 Ends a binding orangecheck made and nobody took over. Its key is never used.
+`own_wallet`: the account's own wallet address became its identity, so the
+key orangecheck made is shredded. It is not a wallet link (§2.6).
 
 ### 2.4 Issuer
 
@@ -123,6 +132,41 @@ Hands the issuer role from `old` to `new`, which differ (§5).
 `since_height` and `since_block` name a block the record was made after: the
 tip when it was made. It is a lower bound that nobody can backdate past.
 
+### 2.6 Wallet link
+
+```
+oc-attest-key:wallet-link:v1
+did_oc: did:oc:<32 hex>
+address: bc1q…
+wallet: bc1q…
+binding: <the address's binding id>
+since_height: <n>
+since_block: <64 hex>
+ack: The coins at this wallet count for this identity until either key ends the link.
+```
+
+The coins at `wallet`, another mainnet P2WPKH address, count for the identity
+`address`. Both keys sign it, and no issuer does. It is made in the person's
+browser, where both keys are: at takeover with the first receive address of
+the account's wallet key, or later with any address the person can sign for.
+Only a person who holds the identity key can make one, so a custodial account
+never links, and a did:oc alone links nothing. `wallet` is never `address`.
+The `ack` line is fixed text a wallet shows before it signs.
+
+### 2.7 Wallet unlink
+
+```
+oc-attest-key:wallet-unlink:v1
+did_oc: did:oc:<32 hex>
+address: bc1q…
+wallet: bc1q…
+link: <the wallet link's id>
+since_height: <n>
+since_block: <64 hex>
+```
+
+Ends a wallet link, signed by either of its two keys.
+
 ## 3. Signatures
 
 ```json
@@ -139,6 +183,16 @@ tip when it was made. It is a lower bound that nobody can backdate past.
   simple by `old` and by `new`.
 - `ots`: an OpenTimestamps proof of the id, base64. Optional on the wire; see
   §4.
+
+A wallet link or unlink carries no issuer signature:
+
+```json
+{ "record": "<text>", "address_sig": "…", "wallet_sig": "…", "ots": "…" }
+```
+
+- `address_sig` and `wallet_sig`: BIP-322 simple, base64, by `address` and
+  by `wallet`. A wallet link carries both. A wallet unlink carries either, or
+  both: ending a link only ever refuses more, so either key may end it.
 
 An envelope with any other key, or a value that is not a string, is
 malformed.
@@ -194,6 +248,13 @@ Offline, stopping at the first failure:
    it is `since_block` (`since_not_on_chain`).
 
 Failing at step 1, 2, 3 or 5 means no issuer you trust signed this text.
+
+A wallet link or unlink is checked the same way, with its own signatures in
+place of steps 3, 5 and 6: a link's `address_sig` and `wallet_sig` are both
+present and verify (`address_sig_missing`, `address_sig_invalid`,
+`wallet_sig_missing`, `wallet_sig_invalid`); an unlink carries at least one
+(`unsigned`), and each it carries verifies. Note whose signatures verify,
+whatever else fails: that tells a broken copy of a real record from noise.
 
 ## 7. Who holds an address's key
 
@@ -255,6 +316,50 @@ Agent delegations, Vote ballots, Pledge pledges, and ochk.io sign-in. Each
 passes the evidence its artifact carries. ochk.io sign-in refuses an address
 orangecheck holds until its takeover exists.
 
+### 8.1 Wallet links
+
+**Which identity a wallet backs.** Read every record published under the
+wallet's `t` tag (§9), then:
+
+- **A complete read only.** The read must reach the floor of §7, whatever it
+  found: a link or unlink you missed could only make another link count
+  wrongly. Short of the floor, the wallet backs nobody you can name, and is
+  refused.
+- **Ignore noise.** A copy its own keys did not sign is ignored. A link both
+  keys signed, or an unlink signed by the wallet or by its link's identity,
+  counts once any copy verifies; if none does, the wallet is refused.
+- **Anchors order links.** A link counts from its anchor; one not yet
+  anchored does not count yet. One identity at a time, in anchor order: a
+  link anchored while another is in force never counts, not even after that
+  one ends, and two anchored in one block with none in force never count.
+- **Unlinks.** An unlink ends its link at the unlink's anchor. Asked about
+  now, any unlink ends it, anchored or not. An unlink the wallet signed, of a
+  link you do not hold, refuses the wallet. One signed only by an identity,
+  of a link you do not hold, is ignored: anyone can sign for their own
+  address.
+- **At a height.** Asked about the block at a height instead of now, only
+  links and unlinks anchored at or below it count.
+
+**Whether it counts for an identity.** Given that, and the key holders of
+the identity and of the wallet (§7):
+
+| Case | Verdict |
+|---|---|
+| any of the three refused | refuse |
+| the wallet backs no identity | refuse: not linked |
+| it backs another identity | refuse |
+| your complete read of the identity holds no binding, though the link names one | refuse |
+| the link names another did:oc or binding than the identity's | refuse |
+| its `since_height` is below the takeover's | refuse: orangecheck held the key |
+| its `address_sig` fails §8 at the link's anchor, `since_height` as `madeAfter` | refuse |
+| its `wallet_sig` fails §8 the same way, as when the wallet is itself an address orangecheck holds | refuse |
+| otherwise | accept |
+
+A linked wallet's coins then weigh for the identity as they weigh for the
+wallet's own address: through an attestation by the wallet address,
+re-resolved against the chain. The verbs that weigh a bond say where they
+accept one by a linked wallet.
+
 ## 9. Publication
 
 Kind 30078, the kind SPEC §6.1 already uses; no new kind.
@@ -265,10 +370,14 @@ Kind 30078, the kind SPEC §6.1 already uses; no new kind.
 | `t` | the address, so SPEC §6.2's address query returns the records |
 | `t` | `oc-attest-key`; an issuer record `oc-attest-key-issuer` |
 
+A wallet link or unlink has `d` = `oc-attest-key:<wallet>:<id>` and a `t`
+tag for the wallet, one for the identity address, and `oc-attest-key`.
+
 The event's content is the envelope (§3). The `d` tag carries the record's
 own id, so no record replaces another, even under one publishing key.
 Bindings, retires and issuer records go out under orangecheck's service Nostr
-key; a takeover goes out under the person's own Nostr key. ochk.io publishes
+key; a takeover, a wallet link and a wallet unlink go out under the person's
+own Nostr key. ochk.io publishes
 every record to at least two of the relays verifiers ask.
 
 ## 10. Security
@@ -293,6 +402,17 @@ every record to at least two of the relays verifiers ask.
   add records later.
 - **Order.** Every ordering comes from anchors and block hashes, never from
   a signed date (§4).
+- **One wallet, one identity at a time.** A wallet's coins count for at most
+  one identity at any height (§8.1). Only the wallet's key makes a link, so
+  nobody else can tie a wallet to an identity or block it; hiding a link of
+  one's own only moves the wallet's history, and never makes it back two
+  identities at once.
+- **A wallet still signs as itself.** Its coins then weigh for its own
+  address and for the identity it backs. A verifier that counts people,
+  not addresses, treats a linked pair as one.
+- **A link is public.** Anyone can see which wallet backs which identity.
+  Someone who wants coins to back an account without publishing them uses
+  `BOND.md`'s bond instead.
 - **Lock domain.** The account's own keys are locked under a passkey's PRF
   output. Its salt and additional data assume the lock runs on the key
   frame's own host (keys.ochk.app), not ochk.io: the output is bound to the
@@ -306,12 +426,17 @@ every record to at least two of the relays verifiers ask.
 `keys/test-vectors/keys-v1.json` in
 [`oc-packages`](https://github.com/orangecheck/oc-packages), with the
 reference implementation in `keys/src/records.ts`: records (`kr01`–`kr14`),
-issuer terms (`ki01`–`ki06`), key holder (`kh01`–`kh14`), signatures
-(`ks01`–`ks07`) and publication tags (`kn01`). Among them: a bound address
+issuer terms (`ki01`–`ki06`), key holder (`kh01`–`kh15`), signatures
+(`ks01`–`ks07`), wallet records (`kw01`–`kw05`), wallet links (`kb01`–`kb16`)
+and their broken copies (`kc01`–`kc06`), and publication tags (`kn01`).
+Among them: a bound address
 whose record cannot be fetched is refused (`kh06`, `ks07`); an address with no
 record is plain Bitcoin (`kh05`, `ks06`); a signature anchored before the
 takeover is refused (`ks02`); a takeover with no binding before it is refused
-(`kh07`). Every key in the file is a disclosed burn key.
+(`kh07`); a link signed while orangecheck held the identity key, or from
+before the takeover, is refused (`kb03`, `kb04`); one wallet backs one
+identity at a time (`kb09`, `kb10`). Every key in the file is a disclosed
+burn key.
 
 ## 12. Open questions
 
