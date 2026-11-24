@@ -13,7 +13,9 @@ existing attestations.
 
 ## [Unreleased]
 
-- _(nothing pending)_
+### Added
+
+- **`KEY-HOLDER.md`, a proposal (not normative).** Public records that say who holds an ochk.io address's identity key: a binding, a takeover, a retire and an issuer hand-over, each content-addressed text signed beside it, published on kind 30078 under `d` = `oc-attest-key:<address>:<id>` with the address as a `t` tag. Changes of holder are ordered by OpenTimestamps anchors, never by signed dates. A verifier refuses a signature by an address whose key orangecheck held when the signature was anchored, refuses an address whose record exists but cannot be read, and reads an address with no record as plain Bitcoin. Nothing in SPEC.md changes. Vectors: `keys/test-vectors/keys-v1.json` in oc-packages.
 
 ## [2.2.0] — 2026-11-23
 
