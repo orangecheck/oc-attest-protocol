@@ -348,7 +348,7 @@ orangecheck holds until its takeover exists.
 ### 8.1 Wallet links
 
 **Which identity a wallet backs.** Read every record published under the
-wallet's `t` tag (§9), then:
+wallet's `oc-attest-key:<wallet>` tag (§9), then:
 
 - **A complete read only.** The read must reach the floor of §7, whatever it
   found: a link or unlink you missed could only make another link count
@@ -398,11 +398,15 @@ Kind 30078, the kind SPEC §6.1 already uses; no new kind.
 | Tag | Value |
 |---|---|
 | `d` | `oc-attest-key:<address>:<id>`; an issuer record `oc-attest-key:issuer:<id>` |
-| `t` | the address, so SPEC §6.2's address query returns the records |
+| `t` | `oc-attest-key:<address>`, the tag a reader asks for (`#t`) |
 | `t` | `oc-attest-key`; an issuer record `oc-attest-key-issuer` |
 
 A wallet link or unlink has `d` = `oc-attest-key:<wallet>:<id>` and a `t`
-tag for the wallet, one for the identity address, and `oc-attest-key`.
+tag `oc-attest-key:<wallet>`, one `oc-attest-key:<identity address>`, and
+`oc-attest-key`.
+
+No `t` tag is a bare address. SPEC §6.2's address query asks for the bare
+address, so it returns attestations and never these records.
 
 The event's content is the envelope (§3). The `d` tag carries the record's
 own id, so no record replaces another, even under one publishing key.
@@ -468,7 +472,8 @@ every record to at least two of the relays verifiers ask.
 reference implementation in `keys/src/records.ts`: records (`kr01`–`kr15`),
 issuer terms (`ki01`–`ki06`), key holder (`kh01`–`kh17`), signatures
 (`ks01`–`ks07`), wallet records (`kw01`–`kw06`), wallet links (`kb01`–`kb16`)
-and their broken copies (`kc01`–`kc06`), and publication tags (`kn01`).
+and their broken copies (`kc01`–`kc06`), and publication tags (`kn01`–`kn02`,
+which never include a bare address).
 Among them: a bound address
 whose record cannot be fetched is refused (`kh06`, `ks07`); an address with no
 record is plain Bitcoin (`kh05`, `ks06`); a signature anchored before the
