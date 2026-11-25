@@ -1,7 +1,7 @@
 ---
 title: OrangeCheck — Key Holder Records (proposal)
 status: Draft (proposal · not yet normative)
-version: 1.0-draft-3
+version: 1.0-draft-4
 date: 2026-11-25
 companion-to: SPEC.md
 audience: engineers building ochk.io accounts, and every verifier of a signature by an ochk.io address
@@ -239,11 +239,13 @@ then this draft names none, and the vectors use a placeholder burn key.
 
 You start from the address this document names, and follow every issuer
 record that both `old` and `new` signed, back to the issuers before it and on
-to any after it. Anything else published under the issuer tag is ignored. Two
-records out of one address, or two into one, a record leading back to an
-address already in the chain, a record whose `since_block` is not your
-chain's block at `since_height`, or an anchor at or below its
-`since_height`, refuse every issuer record you hold.
+to any after it. Anything else published under the issuer tag is ignored. So
+is a record into or out of no address you reach from the named one, whatever
+is wrong with it, since any two keys can sign one. Among the records into or
+out of an address you reach, two out of one address, or two into one, a
+record leading back to an address already in the chain, a record whose
+`since_block` is not your chain's block at `since_height`, or a copy of one
+anchored at or below its `since_height`, refuse every issuer record you hold.
 
 Each issuer's term starts at the `since_height` of the record that handed the
 role to it (0 for the first). A term that ended counts only for records
@@ -274,7 +276,9 @@ Offline, stopping at the first failure:
 
 Failing at step 1, 2, 3 or 5 means no issuer you trust signed this text.
 Note whether `address_sig` verifies, whatever else fails: §7 counts a binding
-or a takeover only when it does.
+or a takeover only when it does. A binding with `key_holder: orangecheck`
+whose `address_sig` verifies is held, not noise, whatever fails at steps 3
+to 5: only the key's holder signs one (§3.1).
 
 A wallet link or unlink is checked the same way, with its own signatures in
 place of steps 3, 5 and 6: a link's `address_sig` and `wallet_sig` are both
@@ -287,20 +291,26 @@ whatever else fails: that tells a broken copy of a real record from noise.
 
 Read every record published for the address (§9), then:
 
+- **A complete read only.** Your read must be complete, whatever it found:
+  at least the read floor of the relays you asked answered in full, each
+  paged to its end, and none was cut off. The floor is the number asked, less
+  the write quorum of 2, plus one, and never fewer than one: four of five
+  (the same floor as OC Pledge SPEC §11 item 15). Short of the floor, the
+  address is refused, a binding found or not: a record you missed, such as a
+  second binding, could refuse what the rest allow.
 - **Ignore noise.** Anyone can publish under the address's tag. A binding or
   a takeover counts only where an issuer you trust and the address's own key
   both signed it (§3.1); a retire, where the issuer did. Anything else is
-  ignored, so the issuer alone cannot bind an address.
+  ignored, so the issuer alone cannot bind an address. The one exception is
+  a binding with `key_holder: orangecheck` whose `address_sig` verifies: it
+  counts whatever fails at §6 steps 3 to 5, since only the key's holder signs
+  one, so the address is refused rather than read as plain Bitcoin.
 - **Fail closed.** A record that counts is held once any copy of it
   verifies. If no copy does, the address is refused, never read as having no
   record.
-- **No record.** With no binding, the address is plain Bitcoin, but only when
-  your read was complete: at least the read floor of the relays you asked
-  answered in full, each paged to its end, and none was cut off. The floor is
-  the number asked, less the write quorum of 2, plus one, and never fewer
-  than one: four of five (the same floor as OC Pledge SPEC §11 item 15).
-  Short of the floor, the address is refused. A binding the account itself
-  names, as its did:oc record does, exists whether you found it or not.
+- **No record.** With no binding, the address is plain Bitcoin. A binding the
+  account itself names, as its did:oc record does, exists whether you found
+  it or not.
 - **One history.** Exactly one binding and at most one takeover, which names
   the binding's id, matches its did:oc and Nostr key, and has a
   `since_height` not below the binding's. Only a binding with
@@ -442,9 +452,21 @@ every record to at least two of the relays verifiers ask.
   the person's too. A kept copy could also sign a second binding, which
   refuses the address. This is why the identity address is never funded
   (§1).
+- **A retire held back.** The issuer alone signs a retire, so it can sign one
+  for a custodial binding, anchor it at or below the `since_height` of a
+  takeover that has not been made yet, keep it back, and publish it after the
+  takeover. That refuses the person's address (§7). It cannot make any
+  signature count: a retire only ever refuses.
+- **No anchors, no ended terms.** A custodial binding from an issuer term
+  that has ended counts only with an anchor inside that term (§5), and §7
+  holds it either way, since its own key signed it. A verifier without
+  OpenTimestamps therefore refuses every address whose binding is from an
+  ended term.
 - **Noise.** Records anyone publishes under an address's tag are ignored
   unless a trusted issuer signed them, and a binding or takeover unless the
-  address's own key did too (§7).
+  address's own key did too (§7). Issuer records off the walk from the named
+  issuer are ignored whatever they say (§5), so two keys of one's own cannot
+  stop anyone's issuer read.
 - **The issuer's key.** A record by a retired issuer counts only where its
   anchor puts it inside that issuer's term (§5), so a leaked old key cannot
   add records later.
@@ -474,12 +496,16 @@ every record to at least two of the relays verifiers ask.
 `keys/test-vectors/keys-v1.json` in
 [`oc-packages`](https://github.com/orangecheck/oc-packages), with the
 reference implementation in `keys/src/records.ts`: records (`kr01`–`kr15`),
-issuer terms (`ki01`–`ki06`), key holder (`kh01`–`kh17`), signatures
+issuer terms (`ki01`–`ki08`), key holder (`kh01`–`kh19`), signatures
 (`ks01`–`ks07`), wallet records (`kw01`–`kw06`), wallet links (`kb01`–`kb16`)
 and their broken copies (`kc01`–`kc06`), and publication tags (`kn01`–`kn02`,
 which never include a bare address).
 Among them: a bound address
-whose record cannot be fetched is refused (`kh06`, `ks07`); an address with no
+whose record cannot be fetched, or read short of the floor, is refused
+(`kh06`, `ks07`); an issuer record off the walk is ignored, and one on it
+anchored at its own since block refuses (`ki07`, `ki08`); a custodial binding
+its own key signed refuses the address, never reads as plain Bitcoin, when
+its issuer part fails (`kh14`, `kh18`); an address with no
 record is plain Bitcoin (`kh05`, `ks06`); a signature anchored before the
 takeover is refused (`ks02`); a takeover with no binding before it is refused
 (`kh07`); a binding without its proof of possession is refused (`kr06`) and,
