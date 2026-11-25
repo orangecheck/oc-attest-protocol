@@ -1,8 +1,8 @@
 ---
 title: OrangeCheck — Key Holder Records (proposal)
 status: Draft (proposal · not yet normative)
-version: 1.0-draft-2
-date: 2026-11-24
+version: 1.0-draft-3
+date: 2026-11-25
 companion-to: SPEC.md
 audience: engineers building ochk.io accounts, and every verifier of a signature by an ochk.io address
 ---
@@ -22,9 +22,10 @@ cannot tell which of the two made it.
 
 This companion names who holds an address's identity key, in public records
 that anyone can check with a Bitcoin node and a BIP-322 verifier, and orders
-every change of holder by Bitcoin anchors. It also states the rule every
-verifier applies: a signature by a key orangecheck held is never read as the
-person's.
+every change of holder by Bitcoin anchors. Every binding carries a signature
+by the key it binds, so orangecheck binds only a key it holds. It also states
+the rule every verifier applies: a signature by a key orangecheck held is never
+read as the person's.
 
 No money is kept under the identity key, so its weight starts at zero. A
 wallet link (§2.6) lets the coins at another of the person's addresses count
@@ -70,13 +71,14 @@ key_holder: orangecheck | user
 issuer: <lowercase mainnet P2WPKH>
 since_height: <decimal, no leading zero>
 since_block: <64 hex, RPC byte order>
-trust: orangecheck made this key and holds it. It signs nothing with it, so no signature by it before a takeover is the user's.
+trust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.
 ```
 
 The `trust` line is present exactly when `key_holder` is `orangecheck`, and
 its text is fixed. A binding says an address and Nostr key belong to a
 did:oc, and who made the key. While `key_holder` is `orangecheck`, the address
-is a reserved identity: the key exists and signs nothing.
+is a reserved identity: the key exists, and has signed this binding and
+nothing else.
 
 ### 2.2 Takeover
 
@@ -96,7 +98,7 @@ trust: orangecheck held this key until this record was anchored and says it dele
 The person holds the key from here on. The binding stays: an address that
 orangecheck made keeps that history for good, and is never read as the
 person's from the start. The takeover is made in the person's own browser,
-and it is the first thing the key ever signs.
+and it is the first thing the key signs after its binding.
 
 ### 2.3 Retire
 
@@ -176,9 +178,9 @@ Ends a wallet link, signed by either of its two keys.
 - `issuer_sig`: BIP-322 simple, base64, by the record's `issuer`. On every
   binding, takeover and retire.
 - `address_sig`: BIP-322 simple, base64, by the record's `address`; and
-  `nostr_sig`: BIP-340, 128 hex, by the `nostr` key over the 32-byte id. On a
-  `user` binding and a takeover only. A key orangecheck holds signs nothing,
-  so a binding with `key_holder: orangecheck` and a retire carry neither.
+  `nostr_sig`: BIP-340, 128 hex, by the `nostr` key over the 32-byte id. On
+  every binding, of either key holder, and every takeover (§3.1). A retire
+  carries neither.
 - An issuer record carries `old_sig` and `new_sig` in their place, BIP-322
   simple by `old` and by `new`.
 - `ots`: an OpenTimestamps proof of the id, base64. Optional on the wire; see
@@ -196,6 +198,20 @@ A wallet link or unlink carries no issuer signature:
 
 An envelope with any other key, or a value that is not a string, is
 malformed.
+
+### 3.1 Proof of possession
+
+A binding's `address_sig` and `nostr_sig` show that whoever holds the key it
+binds signed it. They limit an issuer to binding keys it holds. A binding
+says whose an address is, and a custodial one refuses every signature by it
+until a takeover (§8), so the address's own key has to agree, and §7 ignores
+a binding that key did not sign.
+
+A key orangecheck makes signs one thing before a takeover: its own binding,
+once, at mint, before the key is sealed. The signed text begins
+`oc-attest-key:binding:v1`, a header no other record and no verb's message
+carries, so the signature passes for nothing else, and §8 refuses every
+signature by the address while orangecheck holds its key.
 
 ## 4. Anchors order every change
 
@@ -244,14 +260,17 @@ Offline, stopping at the first failure:
 5. `since_height` is not below the start of the issuer's term
    (`issuer_not_yet`), and a term that ended has an anchor that puts the
    record inside it (`issuer_retired`);
-6. a `user` binding or a takeover: `address_sig` is present and verifies for
-   `address`, and `nostr_sig` verifies for `nostr` (`address_sig_missing`,
-   `address_sig_invalid`, `nostr_sig_invalid`). Any other record that carries
-   either is refused (`custodial_key_signed`);
+6. a binding or a takeover: `address_sig` is present and verifies for
+   `address`, and `nostr_sig` is present and verifies for `nostr`
+   (`address_sig_missing`, `address_sig_invalid`, `nostr_sig_missing`,
+   `nostr_sig_invalid`). A retire that carries either is refused
+   (`custodial_key_signed`);
 7. your header chain has a block at `since_height` (`since_unverified`), and
    it is `since_block` (`since_not_on_chain`).
 
 Failing at step 1, 2, 3 or 5 means no issuer you trust signed this text.
+Note whether `address_sig` verifies, whatever else fails: §7 counts a binding
+or a takeover only when it does.
 
 A wallet link or unlink is checked the same way, with its own signatures in
 place of steps 3, 5 and 6: a link's `address_sig` and `wallet_sig` are both
@@ -264,11 +283,13 @@ whatever else fails: that tells a broken copy of a real record from noise.
 
 Read every record published for the address (§9), then:
 
-- **Ignore noise.** Anyone can publish under the address's tag. A copy that
-  no issuer you trust signed is ignored.
-- **Fail closed.** A record that a trusted issuer signed counts once any copy
-  of it verifies. If no copy does, the address is refused, never read as
-  having no record.
+- **Ignore noise.** Anyone can publish under the address's tag. A binding or
+  a takeover counts only where an issuer you trust and the address's own key
+  both signed it (§3.1); a retire, where the issuer did. Anything else is
+  ignored, so the issuer alone cannot bind an address.
+- **Fail closed.** A record that counts is held once any copy of it
+  verifies. If no copy does, the address is refused, never read as having no
+  record.
 - **No record.** With no binding, the address is plain Bitcoin, but only when
   your read was complete: at least the read floor of the relays you asked
   answered in full, each paged to its end, and none was cut off. The floor is
@@ -276,15 +297,19 @@ Read every record published for the address (§9), then:
   than one: four of five (the same floor as OC Pledge SPEC §11 item 15).
   Short of the floor, the address is refused. A binding the account itself
   names, as its did:oc record does, exists whether you found it or not.
-- **One history.** Exactly one binding; at most one takeover and at most one
-  retire. Each names the binding's id, matches its did:oc (a takeover its
-  Nostr key too), and has a `since_height` not below the binding's. Only a
-  binding with `key_holder: orangecheck` is taken over or retired. Anything
-  else refuses the address.
+- **One history.** Exactly one binding and at most one takeover, which names
+  the binding's id, matches its did:oc and Nostr key, and has a
+  `since_height` not below the binding's. Only a binding with
+  `key_holder: orangecheck` is taken over. Anything else refuses the address.
+- **Retires.** Only the issuer signs a retire, so it counts only against the
+  binding with `key_holder: orangecheck` it names. One that names another
+  binding, or a `user` binding, has no effect, whether it verifies or not.
+  With no takeover, at most one counts, matching the binding's did:oc, with a
+  `since_height` not below the binding's; anything else refuses the address.
 - **Takeover against retire.** A retire counts against a takeover only when
   its anchor is at or below the takeover's `since_height`: it existed before
   the takeover could be made, and the address is refused. Otherwise the
-  takeover stands and the retire has no effect.
+  takeover stands and the retire has no effect, whatever it says.
 
 The result keeps who made the key (`born`) beside who holds it now (`holder`:
 `orangecheck`, `user` or `retired`). Holding no takeover is not proof that
@@ -393,16 +418,25 @@ every record to at least two of the relays verifiers ask.
   the address can predate its record. Withholding a record only matters if
   orangecheck misbehaves, and the fail-closed reads of §7 bound even that:
   a did:oc that names its binding cannot lose it.
+- **Possession.** Every binding carries a signature by the key it binds
+  (§3.1), so the issuer binds only a key it holds. Nothing the issuer signs
+  alone refuses an address whose key it never held: a binding or takeover
+  without the address's signature is noise, and a retire counts only against
+  the custodial binding it names, before any takeover (§7).
 - **The trust is named.** The issuer is a named address (§5). The custodial
-  binding says orangecheck holds the key and signs nothing with it. The
+  binding says orangecheck holds the key, which signs that binding and
+  nothing else. The
   takeover says orangecheck held the key until the takeover was anchored, and
   that its deletion cannot be proven.
 - **The residual.** orangecheck could keep a copy of a key it made. Nothing
   here can show it did not. A signature after the takeover could be
   orangecheck's, and §8 accepts it anyway, because refusing it would refuse
-  the person's too. This is why no money is ever kept under the identity key.
+  the person's too. A kept copy could also sign a second binding, which
+  refuses the address. This is why no money is ever kept under the identity
+  key.
 - **Noise.** Records anyone publishes under an address's tag are ignored
-  unless a trusted issuer signed them (§7).
+  unless a trusted issuer signed them, and a binding or takeover unless the
+  address's own key did too (§7).
 - **The issuer's key.** A record by a retired issuer counts only where its
   anchor puts it inside that issuer's term (§5), so a leaked old key cannot
   add records later.
@@ -431,15 +465,19 @@ every record to at least two of the relays verifiers ask.
 
 `keys/test-vectors/keys-v1.json` in
 [`oc-packages`](https://github.com/orangecheck/oc-packages), with the
-reference implementation in `keys/src/records.ts`: records (`kr01`–`kr14`),
-issuer terms (`ki01`–`ki06`), key holder (`kh01`–`kh15`), signatures
-(`ks01`–`ks07`), wallet records (`kw01`–`kw05`), wallet links (`kb01`–`kb16`)
+reference implementation in `keys/src/records.ts`: records (`kr01`–`kr15`),
+issuer terms (`ki01`–`ki06`), key holder (`kh01`–`kh17`), signatures
+(`ks01`–`ks07`), wallet records (`kw01`–`kw06`), wallet links (`kb01`–`kb16`)
 and their broken copies (`kc01`–`kc06`), and publication tags (`kn01`).
 Among them: a bound address
 whose record cannot be fetched is refused (`kh06`, `ks07`); an address with no
 record is plain Bitcoin (`kh05`, `ks06`); a signature anchored before the
 takeover is refused (`ks02`); a takeover with no binding before it is refused
-(`kh07`); a link signed while orangecheck held the identity key, or from
+(`kh07`); a binding without its proof of possession is refused (`kr06`) and,
+alone, leaves the address plain Bitcoin (`kh16`); a custodial key's mint-time
+signatures pass for no other record (`kr15`, `kw06`); a retire of a `user`
+binding, or after a takeover, has no effect (`kh17`); a link signed while
+orangecheck held the identity key, or from
 before the takeover, is refused (`kb03`, `kb04`); one wallet backs one
 identity at a time (`kb09`, `kb10`). Every key in the file is a disclosed
 burn key.
