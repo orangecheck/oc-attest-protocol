@@ -27,7 +27,7 @@ by the key it binds, so orangecheck binds only a key it holds. It also states
 the rule every verifier applies: a signature by a key orangecheck held is never
 read as the person's.
 
-No money is kept under the identity key, so its weight starts at zero. A
+The identity address is never funded (§1), so its weight starts at zero. A
 wallet link (§2.6) lets the coins at another of the person's addresses count
 for the identity, signed by both keys and checked offline.
 
@@ -38,7 +38,11 @@ for the identity, signed by both keys and checked offline.
   that word for who holds funds, and the two are different questions about
   different keys.
 - **Identity key.** The key behind an account's identity address, a mainnet
-  P2WPKH address. No money is ever kept under it.
+  P2WPKH address.
+- **The identity address is never funded.** Anyone can pay a mainnet
+  address, and while orangecheck holds the key it can spend whatever lands
+  there. Nothing pays the identity address, and nothing shows it as a place
+  to receive money. Coins count for the identity only through a wallet.
 - **Issuer.** orangecheck's issuer address, a mainnet P2WPKH address that
   signs every record (§5).
 - **Anchor.** The block height an OpenTimestamps proof of a record's id, or
@@ -78,7 +82,7 @@ The `trust` line is present exactly when `key_holder` is `orangecheck`, and
 its text is fixed. A binding says an address and Nostr key belong to a
 did:oc, and who made the key. While `key_holder` is `orangecheck`, the address
 is a reserved identity: the key exists, and has signed this binding and
-nothing else.
+nothing else. Whoever holds the key, the `address` is never funded (§1).
 
 ### 2.2 Takeover
 
@@ -436,8 +440,8 @@ every record to at least two of the relays verifiers ask.
   here can show it did not. A signature after the takeover could be
   orangecheck's, and §8 accepts it anyway, because refusing it would refuse
   the person's too. A kept copy could also sign a second binding, which
-  refuses the address. This is why no money is ever kept under the identity
-  key.
+  refuses the address. This is why the identity address is never funded
+  (§1).
 - **Noise.** Records anyone publishes under an address's tag are ignored
   unless a trusted issuer signed them, and a binding or takeover unless the
   address's own key did too (§7).
