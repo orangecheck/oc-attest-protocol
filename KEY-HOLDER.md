@@ -439,12 +439,17 @@ Kind 30078, the kind SPEC §6.1 already uses; no new kind.
 | Tag | Value |
 |---|---|
 | `d` | `oc-attest-key:<address>:<id>`; an issuer record `oc-attest-key:issuer:<id>` |
-| `t` | `oc-attest-key:<address>`, the tag a reader asks for (`#t`) |
+| `t` | `oc-attest-key:<address>`, the tag a reader asks for (`#t`); none on an issuer record |
 | `t` | `oc-attest-key`; an issuer record `oc-attest-key-issuer` |
 
 A wallet link or unlink has `d` = `oc-attest-key:<wallet>:<id>` and a `t`
 tag `oc-attest-key:<wallet>`, one `oc-attest-key:<identity address>`, and
 `oc-attest-key`.
+
+An issuer record names no one address, so it has exactly two tags: `d` =
+`oc-attest-key:issuer:<id>` and `t` = `oc-attest-key-issuer`, the issuer tag
+§5 reads. It carries no `oc-attest-key:<address>` tag and no `oc-attest-key`
+tag (vector `kn01`).
 
 No `t` tag is a bare address. SPEC §6.2's address query asks for the bare
 address, so it returns attestations and never these records.
