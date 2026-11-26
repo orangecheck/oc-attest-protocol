@@ -1,7 +1,7 @@
 ---
 title: OrangeCheck — Key Holder Records (proposal)
 status: Draft (proposal · not yet normative)
-version: 1.0-draft-7
+version: 1.0-draft-8
 date: 2026-11-25
 companion-to: SPEC.md
 audience: engineers building ochk.io accounts, and every verifier of a signature by an ochk.io address
@@ -262,8 +262,10 @@ Read the issuer tag (§9) as §7 reads an address's: at least the read floor of
 the relays you asked answered in full. Short of the floor, refuse every issuer
 record you hold too, whatever you found: a hand-over you missed would leave
 the issuer it hands to unknown, and every address that issuer bound would read
-as plain Bitcoin. Once you refuse them you hold no issuer terms, and every
-address is refused, since none can be told from plain Bitcoin.
+as plain Bitcoin. Once you refuse them you hold no issuer terms. Then an
+address whose read holds any record is refused, since that record could be a
+binding by an issuer you missed; one whose complete read holds none is plain
+Bitcoin, since no issuer bound it.
 
 Each issuer's term starts at the `since_height` of the record that handed the
 role to it (0 for the first). A term that ended counts only for records
@@ -318,7 +320,8 @@ Read every record published for the address (§9), then:
   (the same floor as OC Pledge SPEC §11 item 15). Short of the floor, the
   address is refused, a binding found or not: a record you missed, such as a
   second binding, could refuse what the rest allow. With no issuer terms
-  (§5), every address is refused.
+  (§5), an address whose read holds any record is refused; one whose
+  complete read holds none is plain Bitcoin.
 - **Ignore noise.** Anyone can publish under the address's tag. A binding or
   a takeover counts only where an issuer you trust and the address's own key
   both signed it (§3.1); a retire, where the issuer did. Anything else is
@@ -457,8 +460,8 @@ published it, and a publishing key that was kept and then leaked could
 replace a record on any relay that keeps only the newest event for a
 pubkey, kind and `d` tag. Under a dropped key a record can never be replaced
 or withdrawn either, so whoever makes one MUST check the finished envelope
-against §6, under its own issuer terms and header chain, and MUST NOT
-publish one that fails. ochk.io publishes every record to at least two of
+against §5 or §6 (an issuer record against §5), under its own issuer terms
+and header chain, and MUST NOT publish one that fails. ochk.io publishes every record to at least two of
 the relays verifiers ask.
 
 ## 10. Security
@@ -503,7 +506,10 @@ the relays verifiers ask.
   gets a read cut off leaves it short of the floor, and the address is
   refused until a complete read. Issuer records off the walk from the named
   issuer are ignored whatever they say (§5), so two keys of one's own cannot
-  stop anyone's issuer read.
+  refuse the issuer terms. They still have to be read too: a flood under the
+  issuer tag that cuts issuer reads off leaves a verifier with no issuer
+  terms, and every address that has a record, every bound address included,
+  is refused at every verifier reading those relays until a complete read.
 - **The issuer's key.** A record by a retired issuer counts only where its
   anchor puts it inside that issuer's term (§5), so a leaked old key cannot
   add records later. With an address's owner it can still sign a custodial
@@ -548,8 +554,9 @@ anchored at its own since block refuses (`ki07`, `ki08`), and an issuer read
 short of the floor resolves no terms (`ki09`); a custodial binding its own
 key and a trusted issuer signed refuses the address, never reads as plain
 Bitcoin, outside that issuer's term, and one no trusted issuer signed reads
-as plain Bitcoin (`kh14`, `kh18`); with no issuer terms every address is
-refused, one with no record included (`kh20`); an address with no
+as plain Bitcoin (`kh14`, `kh18`); with no issuer terms an address whose
+read holds any record is refused, and one whose read holds none is plain
+Bitcoin (`kh20`); an address with no
 record is plain Bitcoin (`kh05`, `ks06`); a signature anchored before the
 takeover is refused (`ks02`); a takeover with no binding before it is refused
 (`kh07`); a binding without its proof of possession is refused (`kr06`) and,
