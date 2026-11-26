@@ -1,7 +1,7 @@
 ---
 title: OrangeCheck — Key Holder Records (proposal)
 status: Draft (proposal · not yet normative)
-version: 1.0-draft-6
+version: 1.0-draft-7
 date: 2026-11-25
 companion-to: SPEC.md
 audience: engineers building ochk.io accounts, and every verifier of a signature by an ochk.io address
@@ -144,7 +144,10 @@ record whose `since_block` is then not your chain's block at `since_height`
 is refused for good (§6 step 7). A binding cannot be made again, since its
 key signs only that binding (§3.1); a stranded takeover refuses the address
 beside any later one (§7); a stranded issuer record refuses every issuer
-read (§5). You do not check the depth.
+read (§5). An issuer record SHOULD name its since block at the same depth as
+the records the new issuer makes after it: one of those whose `since_height`
+is below the issuer record's fails §6 step 5 and is refused for good. You do
+not check the depth.
 
 ### 2.6 Wallet link
 
@@ -314,7 +317,8 @@ Read every record published for the address (§9), then:
   the write quorum of 2, plus one, and never fewer than one: four of five
   (the same floor as OC Pledge SPEC §11 item 15). Short of the floor, the
   address is refused, a binding found or not: a record you missed, such as a
-  second binding, could refuse what the rest allow.
+  second binding, could refuse what the rest allow. With no issuer terms
+  (§5), every address is refused.
 - **Ignore noise.** Anyone can publish under the address's tag. A binding or
   a takeover counts only where an issuer you trust and the address's own key
   both signed it (§3.1); a retire, where the issuer did. Anything else is
@@ -359,7 +363,7 @@ after); or `live`, an answer to a challenge you issued after resolving §7.
 
 | Key holder | Evidence | Verdict |
 |---|---|---|
-| refused (§7) | any | refuse |
+| refused (§5 or §7) | any | refuse |
 | no record | any | accept: plain Bitcoin |
 | any | not a height, or `madeAfter ≥ anchoredAt` | refuse |
 | retired | any | refuse |
@@ -451,7 +455,10 @@ goes out under orangecheck's service key or the person's own. A record's
 trust rests on its `issuer_sig` and `address_sig` (§3), never on who
 published it, and a publishing key that was kept and then leaked could
 replace a record on any relay that keeps only the newest event for a
-pubkey, kind and `d` tag. ochk.io publishes every record to at least two of
+pubkey, kind and `d` tag. Under a dropped key a record can never be replaced
+or withdrawn either, so whoever makes one MUST check the finished envelope
+against §6, under its own issuer terms and header chain, and MUST NOT
+publish one that fails. ochk.io publishes every record to at least two of
 the relays verifiers ask.
 
 ## 10. Security
@@ -491,14 +498,19 @@ the relays verifiers ask.
   unless a trusted issuer signed them, and a binding or takeover unless the
   address's own key did too (§7). A custodial binding that no issuer you
   trust signed is ignored the same way, so the owner of a plain address
-  cannot make verifiers refuse it. Issuer records off the walk from the named
+  cannot make verifiers refuse it. Ignored records still have to be read: a
+  read pages every relay to its end, so a flood under an address's tag that
+  gets a read cut off leaves it short of the floor, and the address is
+  refused until a complete read. Issuer records off the walk from the named
   issuer are ignored whatever they say (§5), so two keys of one's own cannot
   stop anyone's issuer read.
 - **The issuer's key.** A record by a retired issuer counts only where its
   anchor puts it inside that issuer's term (§5), so a leaked old key cannot
   add records later. With an address's owner it can still sign a custodial
-  binding for that address, which §7 holds: it only refuses that address,
-  never makes a signature count.
+  binding for that address, which §7 holds. That never makes a signature
+  count, but it refuses the address, so its owner can then void every
+  signature the address ever made, anchored ones included, which §7 otherwise
+  prevents.
 - **Order.** Every ordering comes from anchors and block hashes, never from
   a signed date (§4).
 - **One wallet, one identity at a time.** A wallet's coins count for at most
@@ -525,7 +537,7 @@ the relays verifiers ask.
 `keys/test-vectors/keys-v1.json` in
 [`oc-packages`](https://github.com/orangecheck/oc-packages), with the
 reference implementation in `keys/src/records.ts`: records (`kr01`–`kr15`),
-issuer terms (`ki01`–`ki09`), key holder (`kh01`–`kh19`), signatures
+issuer terms (`ki01`–`ki09`), key holder (`kh01`–`kh20`), signatures
 (`ks01`–`ks07`), wallet records (`kw01`–`kw06`), wallet links (`kb01`–`kb16`)
 and their broken copies (`kc01`–`kc06`), and publication tags (`kn01`–`kn02`,
 which never include a bare address).
@@ -536,7 +548,8 @@ anchored at its own since block refuses (`ki07`, `ki08`), and an issuer read
 short of the floor resolves no terms (`ki09`); a custodial binding its own
 key and a trusted issuer signed refuses the address, never reads as plain
 Bitcoin, outside that issuer's term, and one no trusted issuer signed reads
-as plain Bitcoin (`kh14`, `kh18`); an address with no
+as plain Bitcoin (`kh14`, `kh18`); with no issuer terms every address is
+refused, one with no record included (`kh20`); an address with no
 record is plain Bitcoin (`kh05`, `ks06`); a signature anchored before the
 takeover is refused (`ks02`); a takeover with no binding before it is refused
 (`kh07`); a binding without its proof of possession is refused (`kr06`) and,
