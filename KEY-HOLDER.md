@@ -1,7 +1,7 @@
 ---
 title: OrangeCheck — Key Holder Records (proposal)
 status: Draft (proposal · not yet normative)
-version: 1.0-draft-4
+version: 1.0-draft-5
 date: 2026-11-25
 companion-to: SPEC.md
 audience: engineers building ochk.io accounts, and every verifier of a signature by an ochk.io address
@@ -135,8 +135,16 @@ Hands the issuer role from `old` to `new`, which differ (§5).
 
 ### 2.5 Since
 
-`since_height` and `since_block` name a block the record was made after: the
-tip when it was made. It is a lower bound that nobody can backdate past.
+`since_height` and `since_block` name a block the record was made after. It
+is a lower bound that nobody can backdate past.
+
+Whoever makes a record SHOULD name the block 6 below the tip when it is
+made, not the tip itself. A reorg can remove a block near the tip, and a
+record whose `since_block` is then not your chain's block at `since_height`
+is refused for good (§6 step 7). A binding cannot be made again, since its
+key signs only that binding (§3.1); a stranded takeover refuses the address
+beside any later one (§7); a stranded issuer record refuses every issuer
+read (§5). You do not check the depth.
 
 ### 2.6 Wallet link
 
@@ -424,10 +432,15 @@ address, so it returns attestations and never these records.
 
 The event's content is the envelope (§3). The `d` tag carries the record's
 own id, so no record replaces another, even under one publishing key.
-Bindings, retires and issuer records go out under orangecheck's service Nostr
-key; a takeover, a wallet link and a wallet unlink go out under the person's
-own Nostr key. ochk.io publishes
-every record to at least two of the relays verifiers ask.
+
+Every record goes out under a fresh Nostr key made for it and dropped once
+it has signed the event, as the host's records do in oc-chat SPEC §8.6. None
+goes out under orangecheck's service key or the person's own. A record's
+trust rests on its `issuer_sig` and `address_sig` (§3), never on who
+published it, and a publishing key that was kept and then leaked could
+replace a record on any relay that keeps only the newest event for a
+pubkey, kind and `d` tag. ochk.io publishes every record to at least two of
+the relays verifiers ask.
 
 ## 10. Security
 
