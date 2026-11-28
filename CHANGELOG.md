@@ -19,6 +19,7 @@ existing attestations.
 
 ### Changed
 
+- **`KEY-HOLDER.md` §3.2, a lock authorization.** After a takeover, adding or removing a passkey that opens the account's lock, or storing its phrase copy, needs a BIP-322 signature by the identity address over an `oc-keys:authorize:v1` text naming the did:oc, the address, the operation, the credential and ochk.io's one-time nonce, beside the session. ochk.io rebuilds the text from its own values, refuses unless the address is held by the user, accepts each nonce once and never removes the last passkey. The text is never published, and its header is no record's, verb's or sign-in's. Vectors `ka01`–`ka03` in `keys/test-vectors/keys-v1.json`.
 - **`KEY-HOLDER.md` §9 (editorial).** An issuer record's tags are stated in full: `d` = `oc-attest-key:issuer:<id>` and `t` = `oc-attest-key-issuer`, with no `oc-attest-key:<address>` or `oc-attest-key` tag, as vector `kn01` and `publicationTags` in `@orangecheck/keys` already have it. No record, id or vector changes.
 
 ## [2.2.0] — 2026-11-23

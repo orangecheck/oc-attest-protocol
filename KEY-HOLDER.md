@@ -1,8 +1,8 @@
 ---
 title: OrangeCheck — Key Holder Records (proposal)
 status: Draft (proposal · not yet normative)
-version: 1.0-draft-8
-date: 2026-11-25
+version: 1.0-draft-9
+date: 2026-11-28
 companion-to: SPEC.md
 audience: engineers building ochk.io accounts, and every verifier of a signature by an ochk.io address
 ---
@@ -227,6 +227,50 @@ once, at mint, before the key is sealed. The signed text begins
 `oc-attest-key:binding:v1`, a header no other record and no verb's message
 carries, so the signature passes for nothing else, and §8 refuses every
 signature by the address while orangecheck holds its key.
+
+### 3.2 Authorizing a change to the lock
+
+After a takeover the account's secrets are locked under its passkeys, and
+under its recovery phrase if the person made that copy (§10, Lock domain).
+Every change to what can open the lock needs a fresh signature by the
+identity address over this text, beside the account's signed-in session:
+
+```
+oc-keys:authorize:v1
+did_oc: did:oc:<32 lowercase hex>
+address: <lowercase mainnet P2WPKH>
+operation: add_passkey | remove_passkey | phrase_copy
+credential_id: <unpadded base64url> | -
+nonce: <64 lowercase hex>
+audience: ochk.io
+```
+
+The text has the form of §2: ASCII, LF-separated, one final LF, each field
+present once and in exactly this order. It is never published and has no id.
+
+- `operation`: `add_passkey` locks the secrets under a new passkey, which is
+  also how a restore by phrase ends; `remove_passkey` drops a passkey and its
+  locked copy; `phrase_copy` stores the copy locked under the phrase.
+- `credential_id`: the raw credential id of the passkey added or removed,
+  unpadded base64url; `-` for `phrase_copy`.
+- `nonce`: ochk.io's challenge for this did:oc and operation, 32 random
+  bytes. It is good for one check and SHOULD expire within 10 minutes.
+- `audience`: always `ochk.io`, the one party that checks it.
+
+A session alone is not enough: whoever held it could lock the secrets under a
+passkey of their own, and keep a way in. ochk.io MUST rebuild the text from
+its own values (the session's did:oc, the account's identity address, the
+operation and credential asked for, and the nonce it issued) and require a
+BIP-322 simple signature by `address` over exactly that text, its final LF
+included. It MUST refuse unless §7 gives the address `holder: user` under a
+binding of that did:oc, and MUST refuse when §7 resolves nothing: before a
+takeover orangecheck holds the key, which signs nothing else (§3.1). It MUST
+accept each nonce once, and MUST NOT remove the last passkey that opens the
+lock.
+
+The header is no record's, no verb's and no sign-in's, so the signature
+passes for nothing else. It changes nothing in §8: by then the key is the
+person's own.
 
 ## 4. Anchors order every change
 
@@ -547,11 +591,11 @@ the relays verifiers ask.
 
 `keys/test-vectors/keys-v1.json` in
 [`oc-packages`](https://github.com/orangecheck/oc-packages), with the
-reference implementation in `keys/src/records.ts`: records (`kr01`–`kr15`),
-issuer terms (`ki01`–`ki09`), key holder (`kh01`–`kh20`), signatures
+reference implementation in `keys/src/records.ts` and `keys/src/authorize.ts`:
+records (`kr01`–`kr15`), issuer terms (`ki01`–`ki09`), key holder (`kh01`–`kh20`), signatures
 (`ks01`–`ks07`), wallet records (`kw01`–`kw06`), wallet links (`kb01`–`kb16`)
-and their broken copies (`kc01`–`kc06`), and publication tags (`kn01`–`kn02`,
-which never include a bare address).
+and their broken copies (`kc01`–`kc06`), publication tags (`kn01`–`kn02`,
+which never include a bare address), and lock authorizations (`ka01`–`ka03`).
 Among them: a bound address
 whose record cannot be fetched, or read short of the floor, is refused
 (`kh06`, `ks07`); an issuer record off the walk is ignored, and one on it
