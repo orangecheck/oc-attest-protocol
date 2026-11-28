@@ -263,10 +263,10 @@ its own values (the session's did:oc, the account's identity address, the
 operation and credential asked for, and the nonce it issued) and require a
 BIP-322 simple signature by `address` over exactly that text, its final LF
 included. It MUST refuse unless §7 gives the address `holder: user` under a
-binding of that did:oc, and MUST refuse when §7 resolves nothing: before a
-takeover orangecheck holds the key, which signs nothing else (§3.1). It MUST
-accept each nonce once, and MUST NOT remove the last passkey that opens the
-lock.
+binding of that did:oc: before a takeover orangecheck holds the key, which
+signs nothing else (§3.1). It MUST refuse when §7 refuses the address, since
+a read that cannot say who holds the key is never user-held. It MUST accept
+each nonce once, and MUST NOT remove the last passkey that opens the lock.
 
 The header is no record's, no verb's and no sign-in's, so the signature
 passes for nothing else. It changes nothing in §8: by then the key is the
