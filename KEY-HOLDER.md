@@ -620,13 +620,16 @@ the relays verifiers ask.
   an issuer from its `since_height` on, until a later draft names a new first
   issuer. It can leave every bound address unread as well, with two
   hand-overs anchored in one block or one back to an earlier issuer; that is
-  never plain Bitcoin. Beyond the current key, the residual is a breach of
-  §5's rule on the old records: a record the old issuer made with no copy
-  anchored in its term is noise, so an address orangecheck bound with it
-  reads as plain Bitcoin. When an issuer key is compromised, the hand-over
-  still waits for the old records' anchors, a matter of hours. In that window
-  the owner and the leaked key can make in-term late bindings, and §8 narrows
-  them the same way.
+  never plain Bitcoin. A hand-over of its own with no anchor yet leaves them
+  unread too (§5), but only until it is anchored: OpenTimestamps takes any
+  digest from anyone, so anyone holding the published hand-over can anchor
+  it within hours, and its signer cannot hold that open. Beyond the current
+  key, the residual is a breach of §5's rule on the old records: a record the
+  old issuer made with no copy anchored in its term is noise, so an address
+  orangecheck bound with it reads as plain Bitcoin. When an issuer key is
+  compromised, the hand-over still waits for the old records' anchors, a
+  matter of hours. In that window the owner and the leaked key can make
+  in-term late bindings, and §8 narrows them the same way.
 - **Order.** Every ordering comes from anchors and block hashes, never from
   a signed date (§4).
 - **One wallet, one identity at a time.** A wallet's coins count for at most
