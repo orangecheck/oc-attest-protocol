@@ -1,7 +1,7 @@
 ---
 title: OrangeCheck — Key Holder Records (proposal)
 status: Draft (proposal · not yet normative)
-version: 1.0-draft-9
+version: 1.0-draft-10
 date: 2026-11-28
 companion-to: SPEC.md
 audience: engineers building ochk.io accounts, and every verifier of a signature by an ochk.io address
@@ -263,10 +263,11 @@ its own values (the session's did:oc, the account's identity address, the
 operation and credential asked for, and the nonce it issued) and require a
 BIP-322 simple signature by `address` over exactly that text, its final LF
 included. It MUST refuse unless §7 gives the address `holder: user` under a
-binding of that did:oc: before a takeover orangecheck holds the key, which
-signs nothing else (§3.1). It MUST refuse when §7 refuses the address, since
-a read that cannot say who holds the key is never user-held. It MUST accept
-each nonce once, and MUST NOT remove the last passkey that opens the lock.
+binding of that did:oc, a partial read included: before a takeover
+orangecheck holds the key, which signs nothing else (§3.1). It MUST refuse
+when §7 refuses the address or leaves it unread, since a read that cannot say
+who holds the key is never user-held. It MUST accept each nonce once, and
+MUST NOT remove the last passkey that opens the lock.
 
 The header is no record's, no verb's and no sign-in's, so the signature
 passes for nothing else. It changes nothing in §8: by then the key is the
@@ -306,10 +307,11 @@ Read the issuer tag (§9) as §7 reads an address's: at least the read floor of
 the relays you asked answered in full. Short of the floor, refuse every issuer
 record you hold too, whatever you found: a hand-over you missed would leave
 the issuer it hands to unknown, and every address that issuer bound would read
-as plain Bitcoin. Once you refuse them you hold no issuer terms. Then an
-address whose read holds any record is refused, since that record could be a
-binding by an issuer you missed; one whose complete read holds none is plain
-Bitcoin, since no issuer bound it.
+as plain Bitcoin. Once you refuse them you hold no issuer terms. Then only a
+binding or takeover whose `address_sig` verifies for the address could count,
+and you can check that signature without terms: an address whose read holds
+one, or whose account names a binding, is unread (§8); one whose complete
+read holds none is plain Bitcoin, since no binding could count there.
 
 Each issuer's term starts at the `since_height` of the record that handed the
 role to it (0 for the first). A term that ended counts only for records
@@ -357,14 +359,20 @@ whatever else fails: that tells a broken copy of a real record from noise.
 
 Read every record published for the address (§9), then:
 
-- **A complete read only.** Your read must be complete, whatever it found:
-  at least the read floor of the relays you asked answered in full, each
-  paged to its end, and none was cut off. The floor is the number asked, less
-  the write quorum of 2, plus one, and never fewer than one: four of five
-  (the same floor as OC Pledge SPEC §11 item 15). Short of the floor, the
-  address is refused, a binding found or not: a record you missed, such as a
-  second binding, could refuse what the rest allow. With no issuer terms
-  (§5), an address whose read holds any record is refused; one whose
+- **A complete read, or the user's key.** A read is complete when at least
+  the read floor of the relays you asked answered in full, each paged to its
+  end, and none was cut off. The floor is the number asked, less the write
+  quorum of 2, plus one, and never fewer than one: four of five (the same
+  floor as OC Pledge SPEC §11 item 15). Short of the floor you may resolve
+  `holder: user` from the records you hold, and the result is partial: a
+  record you missed could only be a conflict the issuer made, such as a
+  second binding, and that would refuse the person's own address. Anything
+  else short of the floor is unread, a conflict among the records you hold
+  included. It is never refused and never plain Bitcoin. Records may come
+  from relays, the artifact's transport, a cache, or ochk.io's list of what
+  it issued; you check each one the same way. With no issuer terms (§5), an
+  address whose read holds a binding or takeover with a verifying
+  `address_sig`, or whose account names a binding, is unread; one whose
   complete read holds none is plain Bitcoin.
 - **Ignore noise.** Anyone can publish under the address's tag. A binding or
   a takeover counts only where an issuer you trust and the address's own key
@@ -410,19 +418,36 @@ after); or `live`, an answer to a challenge you issued after resolving §7.
 
 | Key holder | Evidence | Verdict |
 |---|---|---|
+| unread (§5 or §7) | any | unread |
 | refused (§5 or §7) | any | refuse |
 | no record | any | accept: plain Bitcoin |
 | any | not a height, or `madeAfter ≥ anchoredAt` | refuse |
+| a `key_holder: orangecheck` binding, whoever holds it now | `anchoredAt <` the binding's own anchor | accept: plain Bitcoin, from before any record |
 | retired | any | refuse |
 | `orangecheck` | any, a live sign-in included | refuse |
 | `user` from the start | any | accept |
 | taken over | `anchoredAt ≤` the takeover's `since_height` | refuse: orangecheck held the key |
 | taken over | `live`, or `madeAfter ≥` the takeover's anchor | accept |
 | taken over | anything else | accept |
+| any, from a partial read (§7) | a refusal above, but for the evidence's own | unread |
+
+**Unread** means the records were not read in full. It is never final: a verb
+MUST NOT read it as plain Bitcoin, and MUST NOT refuse the artifact for it.
+Each verb says what it does meanwhile (its signature is not yet checked).
+Anyone can cut a read short (§10, Noise), so a refusal on it would be a
+refusal anyone could hand out. A refusal comes only from records that
+conflict or that no copy of verifies, and each of those needs an issuer's
+signature. A partial read can accept a signature by the user's key and
+nothing else, and refuses evidence that cannot be true as any read does.
 
 A signature anchored above the takeover's `since_height` but at or below the
 takeover's own anchor is in an ambiguous window and is accepted, which adds
 nothing beyond the named residual (§10). So is a signature with no anchor.
+A signature anchored below a custodial binding's own anchor existed before
+any record, and no key orangecheck holds signed before then (§10, Published
+before shown). It is plain Bitcoin. A binding with no anchor gives this to
+nothing, and neither does one outside its issuer's term (§5): §7 refuses the
+address before this table is read.
 
 Every verb applies this rule to every signature by an address that has a
 binding: Attest attestations, Lock and Chat device binds, Stamp stamps,
@@ -461,13 +486,15 @@ the identity and of the wallet (§7):
 
 | Case | Verdict |
 |---|---|
+| any of the three unread, and none refused | unread |
 | any of the three refused | refuse |
 | the wallet backs no identity | refuse: not linked |
 | it backs another identity | refuse |
 | your complete read of the identity holds no binding, though the link names one | refuse |
 | the link names another did:oc or binding than the identity's | refuse |
 | its `since_height` is below the takeover's | refuse: orangecheck held the key |
-| its `address_sig` fails §8 at the link's anchor, `since_height` as `madeAfter` | refuse |
+| its `address_sig` fails §8 at the later of the link's anchor and the binding's, `since_height` as `madeAfter` (the link names the binding, so it is never from before it) | refuse |
+| its `wallet_sig` is unread under §8 the same way | unread |
 | its `wallet_sig` fails §8 the same way, as when the wallet is itself an address orangecheck holds | refuse |
 | otherwise | accept |
 
@@ -519,7 +546,10 @@ the relays verifiers ask.
   binding before the address is first shown to anyone. So no signature by
   the address can predate its record. Withholding a record only matters if
   orangecheck misbehaves, and the fail-closed reads of §7 bound even that:
-  a did:oc that names its binding cannot lose it.
+  a did:oc that names its binding cannot lose it. It is also why §8 accepts
+  a signature anchored below a custodial binding's anchor. What remains is a
+  signature orangecheck made before its own binding was anchored: misconduct
+  in the first hours of a key no one else yet knows, tied to no did:oc.
 - **Possession.** Every binding carries a signature by the key it binds
   (§3.1), so the issuer binds only a key it holds. Nothing the issuer signs
   alone refuses an address whose key it never held: a binding or takeover
@@ -553,19 +583,26 @@ the relays verifiers ask.
   cannot make verifiers refuse it. Ignored records still have to be read: a
   read pages every relay to its end, so a flood under an address's tag that
   gets a read cut off leaves it short of the floor, and the address is
-  refused until a complete read. Issuer records off the walk from the named
-  issuer are ignored whatever they say (§5), so two keys of one's own cannot
-  refuse the issuer terms. They still have to be read too: a flood under the
-  issuer tag that cuts issuer reads off leaves a verifier with no issuer
-  terms, and every address that has a record, every bound address included,
-  is refused at every verifier reading those relays until a complete read.
+  unread until a complete read, unless the records in hand give the user's
+  key (§7). Issuer records off the walk from the named issuer are ignored
+  whatever they say (§5), so two keys of one's own cannot refuse the issuer
+  terms. They still have to be read too: a flood under the issuer tag that
+  cuts issuer reads off leaves a verifier with no issuer terms, and every
+  bound address is unread at every verifier reading those relays until a
+  complete read. The owner of a plain address can sign a binding of its own
+  and so make that address unread while the issuer tag is flooded: a delay,
+  never a refusal.
 - **The issuer's key.** A record by a retired issuer counts only where its
   anchor puts it inside that issuer's term (§5), so a leaked old key cannot
   add records later. With an address's owner it can still sign a custodial
   binding for that address, which §7 holds. That never makes a signature
   count, but it refuses the address, so its owner can then void every
   signature the address ever made, anchored ones included, which §7 otherwise
-  prevents.
+  prevents. §8's reading of a signature anchored below a custodial binding's
+  anchor does not reach this, since §7 refuses the address first. It narrows
+  only a late binding made inside an issuer's term, which needs that
+  issuer's key and the address's own: a signature anchored below it stays
+  plain Bitcoin.
 - **Order.** Every ordering comes from anchors and block hashes, never from
   a signed date (§4).
 - **One wallet, one identity at a time.** A wallet's coins count for at most
@@ -592,22 +629,24 @@ the relays verifiers ask.
 `keys/test-vectors/keys-v1.json` in
 [`oc-packages`](https://github.com/orangecheck/oc-packages), with the
 reference implementation in `keys/src/records.ts` and `keys/src/authorize.ts`:
-records (`kr01`–`kr15`), issuer terms (`ki01`–`ki09`), key holder (`kh01`–`kh20`), signatures
-(`ks01`–`ks07`), wallet records (`kw01`–`kw06`), wallet links (`kb01`–`kb16`)
+records (`kr01`–`kr15`), issuer terms (`ki01`–`ki09`), key holder (`kh01`–`kh21`), signatures
+(`ks01`–`ks10`), wallet records (`kw01`–`kw06`), wallet links (`kb01`–`kb16`)
 and their broken copies (`kc01`–`kc06`), publication tags (`kn01`–`kn02`,
 which never include a bare address), and lock authorizations (`ka01`–`ka03`).
 Among them: a bound address
-whose record cannot be fetched, or read short of the floor, is refused
-(`kh06`, `ks07`); an issuer record off the walk is ignored, and one on it
+whose record cannot be fetched, or read short of the floor, is unread, never
+refused (`kh06`, `ks07`), unless the records in hand give the user's key
+(`kh21`, `ks09`); records that conflict refuse (`ks08`); an issuer record off the walk is ignored, and one on it
 anchored at its own since block refuses (`ki07`, `ki08`), and an issuer read
 short of the floor resolves no terms (`ki09`); a custodial binding its own
 key and a trusted issuer signed refuses the address, never reads as plain
 Bitcoin, outside that issuer's term, and one no trusted issuer signed reads
 as plain Bitcoin (`kh14`, `kh18`); with no issuer terms an address whose
-read holds any record is refused, and one whose read holds none is plain
-Bitcoin (`kh20`); an address with no
+read holds a binding or takeover it signed is unread, and any other read is
+plain Bitcoin (`kh20`); an address with no
 record is plain Bitcoin (`kh05`, `ks06`); a signature anchored before the
-takeover is refused (`ks02`); a takeover with no binding before it is refused
+takeover is refused (`ks02`), and one anchored below the custodial binding's
+anchor is plain Bitcoin (`ks10`); a takeover with no binding before it is refused
 (`kh07`); a binding without its proof of possession is refused (`kr06`) and,
 alone, leaves the address plain Bitcoin (`kh16`); a custodial key's mint-time
 signatures pass for no other record (`kr15`, `kw06`); a retire of a `user`
