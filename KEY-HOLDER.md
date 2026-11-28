@@ -1,7 +1,7 @@
 ---
 title: OrangeCheck — Key Holder Records (proposal)
 status: Draft (proposal · not yet normative)
-version: 1.0-draft-10
+version: 1.0-draft-11
 date: 2026-11-28
 companion-to: SPEC.md
 audience: engineers building ochk.io accounts, and every verifier of a signature by an ochk.io address
@@ -146,8 +146,9 @@ key signs only that binding (§3.1); a stranded takeover refuses the address
 beside any later one (§7); a stranded issuer record refuses every issuer
 read (§5). An issuer record SHOULD name its since block at the same depth as
 the records the new issuer makes after it: one of those whose `since_height`
-is below the issuer record's fails §6 step 5 and is refused for good. You do
-not check the depth.
+is below the issuer record's fails §6 step 5 and never counts. Whoever makes
+a record MUST check it against §6 before publishing it. You do not check the
+depth.
 
 ### 2.6 Wallet link
 
@@ -277,9 +278,12 @@ person's own.
 
 Who held a key when is read from Bitcoin anchors, never from a date anyone
 signed. ochk.io stamps every record with OpenTimestamps as it publishes it.
-You check the proof against your own header chain and use the height it
-attests. An anchor at or below the record's own `since_height` cannot be,
-and is refused (`bad_anchor`).
+A verifier MUST check the OpenTimestamps proof of every record copy that
+carries one against its own header chain, and use the height it attests: a
+record of an issuer term that has ended counts by its anchor alone (§5). A
+verifier that cannot check them reads no key holder, and says so; it never
+reads the address as plain Bitcoin. An anchor at or below the record's own
+`since_height` cannot be, and is refused (`bad_anchor`).
 
 Copies of one record may carry different proofs. The earliest anchor among
 the copies that verify is the record's anchor, whatever order they were read
@@ -316,8 +320,11 @@ read holds none is plain Bitcoin, since no binding could count there.
 Each issuer's term starts at the `since_height` of the record that handed the
 role to it (0 for the first). A term that ended counts only for records
 anchored at or below the anchor of the record that ended it, or at or below
-its `since_height` where that record has no anchor. orangecheck hands over
-only once every record the old issuer made is anchored.
+its `since_height` where that record has no anchor. A record outside its
+issuer's term is noise (§6, §7). orangecheck MUST NOT publish a hand-over
+until every record the old issuer made has a published copy anchored at or
+below the hand-over's `since_height`. This is what keeps an address
+orangecheck bound under the old issuer from reading as plain Bitcoin (§10).
 
 ## 6. Verifying a record
 
@@ -340,13 +347,13 @@ Offline, stopping at the first failure:
 7. your header chain has a block at `since_height` (`since_unverified`), and
    it is `since_block` (`since_not_on_chain`).
 
-Failing at step 1, 2, 3 or 5 means no issuer you trust signed this text.
-Note whether `address_sig` verifies, whatever else fails: §7 counts a binding
-or a takeover only when it does. A binding with `key_holder: orangecheck`
-whose `address_sig` verifies, and that fails at step 5, is held, not noise:
-an issuer you trust signed it outside that issuer's term, and only the key's
-holder and an issuer sign one (§3.1). One that fails at step 3 is noise like
-any other, since the owner of any plain address can sign one.
+Failing at step 1, 2, 3 or 5 means no issuer you trust signed this text
+inside that issuer's term, and the record is noise, whoever else signed it.
+That holds for a custodial binding the address's own key signed too: the
+owner of a plain address can sign one with a second key of its own, with a
+leaked old issuer key, or with the current issuer's key and a `since_height`
+below its term. Note whether `address_sig` verifies, whatever else fails: §7
+counts a binding or a takeover only when it does.
 
 A wallet link or unlink is checked the same way, with its own signatures in
 place of steps 3, 5 and 6: a link's `address_sig` and `wallet_sig` are both
@@ -376,14 +383,9 @@ Read every record published for the address (§9), then:
   complete read holds none is plain Bitcoin.
 - **Ignore noise.** Anyone can publish under the address's tag. A binding or
   a takeover counts only where an issuer you trust and the address's own key
-  both signed it (§3.1); a retire, where the issuer did. Anything else is
-  ignored, so the issuer alone cannot bind an address. The one exception is
-  a binding with `key_holder: orangecheck` whose `address_sig` verifies and
-  that fails at §6 step 5: an issuer you trust signed it, outside that
-  issuer's term. It counts, since only the key's holder and an issuer sign
-  one, so the address is refused rather than read as plain Bitcoin. One that
-  fails at step 3 is ignored like the rest: the owner of any plain address
-  can sign one.
+  both signed it (§3.1), inside that issuer's term (§6 step 5); a retire,
+  where the issuer did. Anything else is ignored, so the issuer alone cannot
+  bind an address, and no key outside its term can refuse one.
 - **Fail closed.** A record that counts is held once any copy of it
   verifies. If no copy does, the address is refused, never read as having no
   record.
@@ -446,8 +448,8 @@ nothing beyond the named residual (§10). So is a signature with no anchor.
 A signature anchored below a custodial binding's own anchor existed before
 any record, and no key orangecheck holds signed before then (§10, Published
 before shown). It is plain Bitcoin. A binding with no anchor gives this to
-nothing, and neither does one outside its issuer's term (§5): §7 refuses the
-address before this table is read.
+nothing. One outside its issuer's term is noise (§6), and changes no
+verdict.
 
 Every verb applies this rule to every signature by an address that has a
 binding: Attest attestations, Lock and Chat device binds, Stamp stamps,
@@ -572,10 +574,11 @@ the relays verifiers ask.
   takeover. That refuses the person's address (§7). It cannot make any
   signature count: a retire only ever refuses.
 - **No anchors, no ended terms.** A custodial binding from an issuer term
-  that has ended counts only with an anchor inside that term (§5), and §7
-  holds it either way, since its own key and that issuer signed it. A verifier without
-  OpenTimestamps therefore refuses every address whose binding is from an
-  ended term.
+  that has ended counts only with an anchor inside that term (§5); without
+  one it is noise. A verifier that skips §4's anchor check does not conform:
+  it would read every address bound in an ended term as plain Bitcoin, so
+  signatures by orangecheck's copy of the key would count as the person's.
+  One that cannot check anchors reads no key holder (§4).
 - **Noise.** Records anyone publishes under an address's tag are ignored
   unless a trusted issuer signed them, and a binding or takeover unless the
   address's own key did too (§7). A custodial binding that no issuer you
@@ -592,17 +595,18 @@ the relays verifiers ask.
   complete read. The owner of a plain address can sign a binding of its own
   and so make that address unread while the issuer tag is flooded: a delay,
   never a refusal.
-- **The issuer's key.** A record by a retired issuer counts only where its
-  anchor puts it inside that issuer's term (§5), so a leaked old key cannot
-  add records later. With an address's owner it can still sign a custodial
-  binding for that address, which §7 holds. That never makes a signature
-  count, but it refuses the address, so its owner can then void every
-  signature the address ever made, anchored ones included, which §7 otherwise
-  prevents. §8's reading of a signature anchored below a custodial binding's
-  anchor does not reach this, since §7 refuses the address first. It narrows
-  only a late binding made inside an issuer's term, which needs that
-  issuer's key and the address's own: a signature anchored below it stays
-  plain Bitcoin.
+- **The issuer's key.** A record counts only inside its issuer's term (§5),
+  so a leaked old issuer key adds nothing after its term, even with an
+  address's owner; neither does the current key with a `since_height` below
+  its term. Inside a term, the issuer's key and the address's own can make a
+  late custodial binding. That refuses the address, and §8 keeps every
+  signature anchored below the binding's anchor as plain Bitcoin. The
+  residual is a breach of §5's hand-over rule: a record the old issuer made
+  with no copy anchored in its term is noise, so an address orangecheck bound
+  with it reads as plain Bitcoin. When an issuer key is compromised, the
+  hand-over still waits for the old records' anchors, a matter of hours. In
+  that window the owner and the leaked key can make in-term late bindings,
+  and §8 narrows them the same way.
 - **Order.** Every ordering comes from anchors and block hashes, never from
   a signed date (§4).
 - **One wallet, one identity at a time.** A wallet's coins count for at most
@@ -629,7 +633,7 @@ the relays verifiers ask.
 `keys/test-vectors/keys-v1.json` in
 [`oc-packages`](https://github.com/orangecheck/oc-packages), with the
 reference implementation in `keys/src/records.ts` and `keys/src/authorize.ts`:
-records (`kr01`–`kr15`), issuer terms (`ki01`–`ki09`), key holder (`kh01`–`kh21`), signatures
+records (`kr01`–`kr15`), issuer terms (`ki01`–`ki09`), key holder (`kh01`–`kh22`), signatures
 (`ks01`–`ks10`), wallet records (`kw01`–`kw06`), wallet links (`kb01`–`kb16`)
 and their broken copies (`kc01`–`kc06`), publication tags (`kn01`–`kn02`,
 which never include a bare address), and lock authorizations (`ka01`–`ka03`).
@@ -638,10 +642,11 @@ whose record cannot be fetched, or read short of the floor, is unread, never
 refused (`kh06`, `ks07`), unless the records in hand give the user's key
 (`kh21`, `ks09`); records that conflict refuse (`ks08`); an issuer record off the walk is ignored, and one on it
 anchored at its own since block refuses (`ki07`, `ki08`), and an issuer read
-short of the floor resolves no terms (`ki09`); a custodial binding its own
-key and a trusted issuer signed refuses the address, never reads as plain
-Bitcoin, outside that issuer's term, and one no trusted issuer signed reads
-as plain Bitcoin (`kh14`, `kh18`); with no issuer terms an address whose
+short of the floor resolves no terms (`ki09`); a copy whose anchor the
+verifier did not check refuses the read, never plain Bitcoin (`kh14`,
+`kr14`, `kw05`, `ki08`, `kb07`); a custodial binding outside
+its issuer's term, or one no trusted issuer signed, is noise whatever the
+address's own key signed (`kh14`, `kh18`, `kh22`); with no issuer terms an address whose
 read holds a binding or takeover it signed is unread, and any other read is
 plain Bitcoin (`kh20`); an address with no
 record is plain Bitcoin (`kh05`, `ks06`); a signature anchored before the
