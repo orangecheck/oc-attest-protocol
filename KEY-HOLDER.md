@@ -1,5 +1,5 @@
 --- title: OrangeCheck — Key Holder Records (proposal) status: Draft
-(proposal · not yet normative) version: 1.0-draft-13 date: 2026-11-29
+(proposal · not yet normative) version: 1.0-draft-14 date: 2026-11-30
 companion-to: SPEC.md audience: engineers building ochk.io accounts, and
 every verifier of a signature by an ochk.io address ---
 
@@ -582,10 +582,15 @@ nothing. One outside its issuer's term refuses nothing: it is held aside (§7),
 and makes unread the signatures it reaches.
 
 Every verb applies this rule to every signature by an address that has a
-binding: Attest attestations, Lock and Chat device binds, Stamp stamps,
-Agent delegations, Vote ballots, Pledge pledges, and ochk.io sign-in. Each
-passes the evidence its artifact carries. ochk.io sign-in refuses an address
-orangecheck holds until its takeover exists.
+binding, except a revocation, which only ends what its signer granted:
+Attest attestations and bonds, Lock and Chat device binds, Lock envelopes'
+senders and a Chat `utxo-floor` post's control signature, Stamp stamps, Agent
+delegations, actions, sub-delegation links and federation guardians'
+signatures, Vote polls, reveals and ballots, Pledge pledges, outcomes and
+abandonments, and sign-in challenges (SPEC Appendix A.3), ochk.io's, a Lock
+payment relay's and a Chat seal beacon's among them. Each passes the evidence
+its artifact carries. ochk.io sign-in refuses an address orangecheck holds
+until its takeover exists.
 
 ### 8.1 Wallet links
 
