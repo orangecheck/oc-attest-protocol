@@ -359,6 +359,7 @@ Given `(addr, msg, sig, scheme)`:
    - Choose the scheme by the signature's bytes, never by `scheme`. A `ful` or `pof` signature returns `sig_unsupported_script`.
    - Verify the signature for `addr` by that scheme over `msg`, or over `msg` without its final LF, and over no other text (§4.1, vectors `tv35`, `tv36`).
    - If it does not verify: `sig_invalid`. A valid signature returns `sig_ok_legacy` or `sig_ok_bip322`.
+   - **Key holder** ([KEY-HOLDER.md](./KEY-HOLDER.md) §8, 2.3.0). Judge a signature that verifies for `addr` with no evidence: `issued_at` is its signer's claim, so an attestation carries no anchored time. Read the address's key-holder records (KEY-HOLDER §9) from the relays you read attestations from (§6), to KEY-HOLDER §7's floor. A refusal returns `sig_key_held` in place of `sig_ok_*`. A key holder that could not be read (a read short of the floor, or any other case KEY-HOLDER §8 reads as unread) returns `sig_key_unread`, never `sig_invalid`: check again later. An address with no record is plain Bitcoin, and its result is as before (vectors `tv38`–`tv41`).
 
 5. **Bonded stake handling**
    - Fetch **confirmed, unspent UTXOs** for `addr`.
@@ -489,7 +490,9 @@ When displaying scores:
 - `sig_ok_bip322`  
 - `sig_ok_legacy`  
 - `sig_invalid`  
-- `sig_unsupported_script`
+- `sig_unsupported_script`  
+- `sig_key_held` (2.3.0: the signature verifies, and KEY-HOLDER.md §8 refuses it: orangecheck holds or held the key, or a record refuses it, §7.1 step 4)  
+- `sig_key_unread` (2.3.0: the signature verifies, and the address's key-holder records could not be read in full; not a refusal, check again later)
 
 **Bond**
 - `bond_confirmed` (X sats)
@@ -512,7 +515,7 @@ When displaying scores:
 Verifiers **SHOULD** map codes to human‑readable strings in UI and MAY expose raw codes via API.
 
 A verification result's `ok` is **true** only when the signature is valid
-(`sig_ok_*`), the bond is confirmed (`bond_confirmed`), and no Policy code
+(`sig_ok_*`; `sig_key_held` and `sig_key_unread` take its place, so neither is ok), the bond is confirmed (`bond_confirmed`), and no Policy code
 applies. A valid signature over a zero or pending bond therefore yields
 `ok: false` with `sig_ok_*` and `bond_zero` / `bond_pending`. Interfaces
 **MAY** present signature validity and bond state separately (for example
@@ -587,7 +590,7 @@ ack: I authorize this session under the OrangeCheck auth challenge.
 
 ### A.3 Verification
 
-Signature verification follows SPEC §4 (`bip322` or `legacy`) against the canonical challenge text, including its final LF, or against that text without its final LF (A.1 rule 6).
+Signature verification follows SPEC §4 (`bip322` or `legacy`) against the canonical challenge text, including its final LF, or against that text without its final LF (A.1 rule 6). A signature that verifies is then judged for `address` under [KEY-HOLDER.md](./KEY-HOLDER.md) §8, as SPEC §7.1 step 4 judges an attestation's (2.3.0), with `live` as the evidence when the relying party resolved KEY-HOLDER §7 for `address` before it issued the challenge, and none otherwise.
 
 Verifiers MUST fail with a specific reason. Recommended codes:
 
@@ -596,6 +599,8 @@ Verifiers MUST fail with a specific reason. Recommended codes:
 - `not_yet_valid` — `now < issued_at` (clock skew).
 - `sig_invalid` — signature does not verify against `address`.
 - `sig_unsupported_scheme` — a BIP-322 full or proof-of-funds signature (`ful` or `pof`, §4).
+- `key_held` — the signature verifies, and KEY-HOLDER.md §8 refuses it for `address`. With `live` or with none, the same records give the same code (vectors `tv38`–`tv40` judge with none, `tv41` with `live`).
+- `key_unread` — the signature verifies, and the address's key-holder records could not be read in full. Sign-in waits and tries again; it is never refused for this.
 - `nonce_mismatch` — caller-supplied `expectedNonce` disagrees with the message's nonce.
 - `audience_mismatch` / `purpose_mismatch` — caller-supplied expected value disagrees.
 

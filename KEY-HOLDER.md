@@ -1,13 +1,14 @@
---- title: OrangeCheck — Key Holder Records (proposal) status: Draft
-(proposal · not yet normative) version: 1.0-draft-14 date: 2026-11-30
+--- title: OrangeCheck — Key Holder Records status: Normative (from OC
+Attest 2.3.0) version: 1.0 date: 2026-11-30
 companion-to: SPEC.md audience: engineers building ochk.io accounts, and
 every verifier of a signature by an ochk.io address ---
 
 # OC Attest — Key Holder Records
 
-> **Status: proposal.** Not normative. Nothing in SPEC.md changes: an address
-> with no record here is plain Bitcoin, and every check SPEC.md describes
-> applies to it as written.
+> **Status: normative from OC Attest 2.3.0.** SPEC.md §7.1 step 4, Appendix
+> A.3 and BOND.md §3 step 4 apply §8 to every signature they verify. An
+> address with no record here is plain Bitcoin, and every check SPEC.md
+> describes applies to it as written.
 
 ## 0. Why this exists
 
@@ -327,8 +328,8 @@ A takeover's anchor is the block by which the person held the key. Its
 
 ## 5. The issuer
 
-The issuer address is named here before the first record is published. Until
-then this draft names none, and the vectors use a placeholder burn key.
+The first issuer is `ISSUER_ADDRESS`, named here before the first record is
+published. The vectors use a placeholder burn key in its place.
 
 The address this document names is the first issuer. You start from it and
 follow issuer records that both `old` and `new` signed forward only: out of

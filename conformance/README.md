@@ -25,6 +25,7 @@ This vector set covers:
 | Values as written (SPEC §2.2) | `tv33` | Attestations validly signed by burn key #1 with one value that whitespace pads: a `bond:` (`bond_malformed`), an `aud:` (`aud_mismatch`), an `expires:` (`expired`), an identity or `issued_at` (`decode_error`) or the address (`bad_request`), and a control that pads nothing. Each case's `builder`, where it has one, says whether a builder writes its identities and extensions or refuses them. |
 | Network prefix (SPEC §7.1 step 3) | `tv34` | Attestations validly signed by burn key #1 for its mainnet, testnet or regtest address: an address of another network than the message selects is `bad_request`, before `network_testmode`, under a padded or capitalised `network:` value too, which selects mainnet; controls on their own network, in test mode where it is testnet's. Each case's `builder` says whether a builder writes it: none but `mainnet`, `testnet` or `signet`, and no address of another network. |
 | Signature scheme (SPEC §4) | `tv35` | Attestations for burn key #1's addresses whose signature's bytes decide its scheme: BIP-137 verifies on `1…` from either key form, on `3…` and `bc1q…` from the compressed key and on `bc1p…` by its BIP-86 key, whatever the header's address-type flag says, and is `sig_invalid` by another key, from an uncompressed key on a segwit address, above header 42 or behind the `smp` prefix, and one cut to 64 bytes or given a 66th is read as BIP-322 simple. A BIP-137 signature with a high S verifies. BIP-322 simple verifies on `bc1q…` with or without `smp`, on `3…` and on `bc1p…` by its key path, and is `sig_invalid` on `1…`, on `3…` with a witness by a key the address does not commit to, on a `bc1p…` spent by a script path (key path only, §1), and where it breaks a rule BIP-322 holds a transaction's signature to: a high S, a size that is not a minimal CompactSize, a byte after the witness stack, and on `bc1p…` an explicit `0x00` hash type, an annex or an empty second item. A `ful` or `pof` signature is `sig_unsupported_script`. |
+| Key holder ([KEY-HOLDER.md](../KEY-HOLDER.md) §8) | `tv38`–`tv41` | tv21's attestation and tv31's canonical challenge, each a `bip322_signature` vector whose signature verifies, with a `key_holder_check` block: the verdict KEY-HOLDER §8 gives and the code it makes (`sig_key_held`, `sig_ok_bip322`, `sig_key_unread`; for a challenge, `key_held`, `key_unread` or none). |
 | Signed text (SPEC §4.1) | `tv36` | Attestations for burn key #1's address whose signature covers the canonical text or that text without its final LF, which verify, or another text, which is `sig_invalid`: a second LF, CRLF, a leading space, or a trim that also drops a space or U+00A0 ending the last value. A message given without its final LF is `decode_error`. |
 
 The signature vectors (`tv21`–`tv23`) use **disclosed burn keys** — private keys published inside `conformance/generate-signatures.mjs` that are never to be used for real funds. They exist only so the vector set stays deterministically reproducible. A new implementation proves its BIP-322 verifier is correct by making `tv21` + `tv22` verify and `tv23` fail.
@@ -114,6 +115,19 @@ The signature vectors (`tv21`–`tv23`) use **disclosed burn keys** — private 
 }
 ```
 
+
+A `bip322_signature` vector may carry `key_holder_check` (`tv38`–`tv41`), for SPEC §7.1 step 4 and Appendix A.3:
+
+```jsonc
+"key_holder_check": {
+  "keys_vector": "ks01",          // the keys-v1.json vector whose records give the verdict (with keys_case)
+  "evidence": {},                 // none for an attestation; { "live": true } for a challenge case
+  "verdict": { "accept": false, "reason": "orangecheck_held" },
+  "code": "sig_key_held"          // what the verifier returns; a challenge vector gives "cases" of these, code null when sign-in passes
+}
+```
+
+Judging needs the address's key-holder records, so the vector supplies the verdict; oc-packages `keys/test-vectors/keys-v1.json` computes it. `expected.valid` stays the signature check of SPEC §4 alone.
 
 ### Category: `bond_extension`
 
@@ -315,3 +329,4 @@ Read the vectors/ files, run each through the appropriate entry point, assert `e
 - **2026-11-22** — Added `signature_scheme` (`tv35`): a signature's bytes decide its scheme, and a BIP-137 signature verifies on every singlesig address type when the key it recovers derives the address, whatever its header's address-type flag (SPEC §4).
 - **2026-11-23** — `signature_scheme` (`tv35`) gains thirteen cases: a BIP-322 simple signature is `sig_invalid` on `3…` with a witness by another key, with a high S, a non-minimal CompactSize, a byte after the witness stack, or on `bc1p…` an explicit `0x00` hash type, an annex or an empty second item; a `bc1p…` key-path signature and a BIP-137 signature with a high S verify (SPEC §4).
 - **2026-11-22** — Added `signed_text` (`tv36`): an attestation signature over the canonical text or that text without its final LF verifies, and one over any other text is `sig_invalid` (SPEC §4.1). Added `tv37` to `bond_signature`: a bond signature over the bond without its final LF verifies with the bond's id (BOND.md §3 step 4); a bond whose signature covers a text other than its `message` names it in `signed`.
+- **2026-11-30** — Added `key_holder_check` to `bip322_signature` (`tv38`–`tv41`): a signature that verifies by an address whose key orangecheck holds is `sig_key_held`, one whose records could not be read is `sig_key_unread`, and one by a key taken over is `sig_ok_bip322`; a sign-in challenge gives `key_held` and `key_unread` (SPEC §7.1 step 4, Appendix A.3, KEY-HOLDER.md §8).

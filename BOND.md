@@ -89,7 +89,14 @@ To verify a bond at tip `H`, a verifier MUST:
 4. Verify the signature for `address` over the message, or over the message
    without its final LF, and over no other text (SPEC §4.1, `sig_invalid`).
    Step 1 still parses the message with its final LF, and `bond_id` is still
-   its hash.
+   its hash. Then judge that signature for `address` under
+   [KEY-HOLDER.md](./KEY-HOLDER.md) §8 as SPEC §7.1 step 4 judges an
+   attestation's, with no evidence: a refusal is `sig_key_held`, and records
+   that could not be read are `sig_key_unread`, which is not a refusal: the
+   bond is not registered yet, and the verifier checks again later, while the
+   message is still inside its window (step 3) (2.3.0). Step 6's re-check
+   looks at the coin only and does not judge the signature again: it is the
+   same signature, judged under KEY-HOLDER §8 when the bond was registered.
 5. Look up the coin. The output MUST exist (`coin_not_found`), its
    scriptPubKey MUST be `address`'s (`coin_address_mismatch`), it MUST be
    confirmed at some height `h` (`coin_unconfirmed`), and it MUST be unspent
