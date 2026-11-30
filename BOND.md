@@ -2,7 +2,7 @@
 title: OC Attest — Bonds
 status: Draft
 version: 1.2.0-draft
-last_updated: 2026-11-22
+last_updated: 2026-11-30
 ---
 
 # Bonds **(normative)**
@@ -94,19 +94,24 @@ To verify a bond at tip `H`, a verifier MUST:
    attestation's, with no evidence: a refusal is `sig_key_held`, and records
    that could not be read are `sig_key_unread`, which is not a refusal: the
    bond is not registered yet, and the verifier checks again later, while the
-   message is still inside its window (step 3) (2.3.0). Step 6's re-check
-   looks at the coin only and does not judge the signature again: it is the
-   same signature, judged under KEY-HOLDER §8 when the bond was registered.
+   message is still inside its window (step 3) (2.3.0). Step 6 judges it
+   again at every re-check.
 5. Look up the coin. The output MUST exist (`coin_not_found`), its
    scriptPubKey MUST be `address`'s (`coin_address_mismatch`), it MUST be
    confirmed at some height `h` (`coin_unconfirmed`), and it MUST be unspent
    at `H` (`coin_spent`). A verifier SHOULD require
    `confirmations = H − h + 1 ≥ 6` (`coin_too_recent`).
-6. **Re-check.** A bond lasts exactly as long as its coin is unspent. A
-   registry MUST NOT vouch for a coin it has found spent. It MUST re-check the
-   coin once its last check is older than its own bound (ochk.io: ten
-   minutes), MAY vouch on the last check while the chain can't be read, and
-   MUST say in every claim when that check was (§5).
+6. **Re-check.** A bond lasts as long as its coin is unspent and KEY-HOLDER
+   §8 does not refuse its signature. Records published after registration
+   can change §8's verdict on a signature with no anchor, and a bond's has
+   none (KEY-HOLDER §10). A registry MUST re-check once its last check is
+   older than its own bound (ochk.io: ten minutes): the coin as step 5 looks
+   it up, and the signature as step 4 judges it, against the records as they
+   stand at the re-check. A spent coin or a refused signature (`sig_key_held`)
+   ends the bond, and a registry MUST NOT vouch for it again. Records that
+   could not be read (`sig_key_unread`) are not a refusal: like a chain that
+   can't be read, they leave the last check standing. A registry MAY vouch on
+   that check, and MUST say in every claim when it was (§5).
 
 The result is `{ bond_id, subject, address, outpoint, sats, confirmed_height:
 h, tip: { height: H, hash } }`. The coin's **age** is
@@ -153,7 +158,8 @@ API response, a header) carries **floors**, not amounts:
 - `days_floor` is the largest of `7, 30, 90, 365` that the coin's age in days
   meets, or `0` if none.
 - `height` and `checked_at` (unix seconds) say when the registry last found
-  the coin unspent (§3.6). An audience decides how fresh it needs that to be.
+  the coin unspent and its signature not refused or unread (§3.6). An
+  audience decides how fresh it needs that to be.
 - `nullifier` is §6's value for this audience.
 
 The claim never carries the address, the outpoint, the exact amount or the
@@ -230,6 +236,11 @@ the coin is a Bitcoin output.
 - **Stale claims.** A coin can be spent right after a check. `checked_at`
   bounds how stale a claim is; an audience that needs certainty asks for a
   disclosure and checks the coin itself.
+- **Late key-holder records.** A record published after registration can
+  refuse a bond's signature or leave it unread (KEY-HOLDER §10). Each re-check
+  judges the signature again (§3.6), so a refusal ends the bond within the
+  registry's bound, and records that can't be read leave `checked_at` at the
+  last full check, as a chain that can't be read does.
 - **Replay.** The header, the subject and the signing window bind a signature
   to one bond, and the window is at most an hour (§2). A registry SHOULD also
   remember nonces until they expire.

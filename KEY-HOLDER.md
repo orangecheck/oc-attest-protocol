@@ -6,8 +6,8 @@ every verifier of a signature by an ochk.io address ---
 # OC Attest — Key Holder Records
 
 > **Status: normative from OC Attest 2.3.0.** SPEC.md §7.1 step 4, Appendix
-> A.3 and BOND.md §3 step 4 apply §8 to every signature they verify. An
-> address with no record here is plain Bitcoin, and every check SPEC.md
+> A.3 and BOND.md §3 steps 4 and 6 apply §8 to every signature they verify.
+> An address with no record here is plain Bitcoin, and every check SPEC.md
 > describes applies to it as written.
 
 ## 0. Why this exists
