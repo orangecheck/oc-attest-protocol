@@ -1,7 +1,11 @@
---- title: OrangeCheck — Key Holder Records status: Normative (from OC
-Attest 2.3.0) version: 1.0 date: 2026-11-30
-companion-to: SPEC.md audience: engineers building ochk.io accounts, and
-every verifier of a signature by an ochk.io address ---
+---
+title: OrangeCheck — Key Holder Records
+status: Normative (from OC Attest 2.3.0)
+version: 1.0
+date: 2026-11-30
+companion-to: SPEC.md
+audience: engineers building ochk.io accounts, and every verifier of a signature by an ochk.io address
+---
 
 # OC Attest — Key Holder Records
 
