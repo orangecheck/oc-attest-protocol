@@ -13,6 +13,12 @@ existing attestations.
 
 ## [Unreleased]
 
+- _(nothing pending)_
+
+## [2.3.0] — 2026-12-02
+
+**Minor release. No attestation, bond or challenge text, and no id, changes. SPEC §7.1 step 4 judges a signature that verifies under `KEY-HOLDER.md` 1.0 §8 and refuses one §8 refuses (`sig_key_held`); an address with no key-holder record verifies as before.**
+
 ### Added
 
 - **2.3.0: `KEY-HOLDER.md` is normative, at 1.0.** SPEC §7.1 step 4 gains a last bullet: a signature that verifies is judged for `addr` under KEY-HOLDER §8 with no evidence, since `issued_at` is its signer's claim, reading the address's records from the relays attestations are read from. A refusal is the new `sig_key_held` in place of `sig_ok_*`; records that could not be read are the new `sig_key_unread`, which is not ok and is not a refusal. Appendix A.3 judges a sign-in's signature the same way and gains `key_held` and `key_unread`, with `live` as the evidence when the relying party resolved KEY-HOLDER §7 before it issued the challenge. BOND.md §3 step 4 judges a bond's signature the same way at registration, and an unread one is not registered until a later check reads it; step 6 judges it again at every re-check, since records published after registration can change the verdict on a signature with no anchor: a refusal ends the bond as a spend does, and records that could not be read leave the last check standing. §5's `checked_at` is the last check that found the coin unspent and the signature not refused or unread. KEY-HOLDER §5 names the first issuer. An address with no record verifies as before. Vectors `tv38`–`tv41` carry a `key_holder_check` block on `bip322_signature`.
