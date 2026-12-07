@@ -1,8 +1,8 @@
 ---
 title: OrangeCheck — Key Holder Records
 status: Normative (from OC Attest 2.3.0)
-version: 1.0
-date: 2026-11-30
+version: 1.0.1
+date: 2026-12-07
 companion-to: SPEC.md
 audience: engineers building ochk.io accounts, and every verifier of a signature by an ochk.io address
 ---
@@ -332,8 +332,9 @@ A takeover's anchor is the block by which the person held the key. Its
 
 ## 5. The issuer
 
-The first issuer is `ISSUER_ADDRESS`, named here before the first record is
-published. The vectors use a placeholder burn key in its place.
+The first issuer is `bc1qc65dc34e2dregjugefw4xzw9n4jgqm38hcetjx`, named here
+before the first record is published. The vectors use a placeholder burn key
+in its place.
 
 The address this document names is the first issuer. You start from it and
 follow issuer records that both `old` and `new` signed forward only: out of

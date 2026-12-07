@@ -13,7 +13,9 @@ existing attestations.
 
 ## [Unreleased]
 
-- _(nothing pending)_
+### Changed
+
+- **`KEY-HOLDER.md` 1.0.1, the first issuer named.** §5 names orangecheck's first issuer, `bc1qc65dc34e2dregjugefw4xzw9n4jgqm38hcetjx`, in place of the `ISSUER_ADDRESS` placeholder, before the first record is published. No rule, record format or vector changes.
 
 ## [2.3.0] — 2026-12-02
 
