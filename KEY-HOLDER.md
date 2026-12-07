@@ -783,7 +783,7 @@ the relays verifiers ask.
   leave every bound address unread with two hand-overs anchored in one block,
   one back to an earlier issuer, or one anchored first whose `since_block` is
   not on the chain. None of these is ever plain Bitcoin, and each ends only
-  when a later draft names a new first issuer. A hand-over of its own with no
+  when a later version of this document names a new first issuer. A hand-over of its own with no
   anchor yet leaves the addresses unread too (§5), but only until it is
   anchored: anyone holding the published hand-over can anchor it within
   hours, and its signer cannot hold that open.
