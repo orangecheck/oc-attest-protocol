@@ -870,6 +870,5 @@ burn key.
 
 ## 12. Open questions
 
-- The issuer address (§5).
 - The matching rules in OC Stamp, OC Agent and OC Pledge, where a bond counts
   for its signer, are drafted separately.
