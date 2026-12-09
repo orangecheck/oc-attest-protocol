@@ -154,9 +154,8 @@ const result = await publishAttestation({
   envelope,
   npub: pubkey,
   relays: [
-    'wss://relay.damus.io',
     'wss://nos.lol',
-    'wss://nostr.oxtr.dev',
+    'wss://relay.primal.net',
     'wss://relay.ochk.io',
   ],
 });
@@ -165,10 +164,11 @@ console.log('Published to:', result.success);
 console.log('Failed:', result.failed);
 ```
 
-**Default Relays** (`@orangecheck/sdk` 1.14.0):
-- `wss://relay.damus.io`
+**Default Relays** (`@orangecheck/sdk` 1.30.0, which uses `@orangecheck/nostr-core`'s default set):
 - `wss://nos.lol`
-- `wss://nostr.oxtr.dev`
+- `wss://relay.primal.net`
+- `wss://nostr.mom`
+- `wss://nostr-01.yakihonne.com`
 - `wss://relay.ochk.io`
 
 ### Check NIP-07 Availability

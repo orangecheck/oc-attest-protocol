@@ -15,6 +15,7 @@ existing attestations.
 
 ### Changed
 
+- **`INTEGRATION.md`, the default relays.** The publishing example and the default list name the relays `@orangecheck/sdk` 1.30.0 uses, `@orangecheck/nostr-core`'s default set: `nos.lol`, `relay.primal.net`, `nostr.mom`, `nostr-01.yakihonne.com` and `relay.ochk.io`. Non-normative.
 - **`KEY-HOLDER.md` 1.0.1, the first issuer named.** §5 names orangecheck's first issuer, `bc1qc65dc34e2dregjugefw4xzw9n4jgqm38hcetjx`, in place of the `ISSUER_ADDRESS` placeholder, before the first record is published. §10 says a later version of this document, not a later draft, would name a new one, and §12 no longer lists the issuer as open. No rule, record format or vector changes.
 
 ## [2.3.0] — 2026-12-02
