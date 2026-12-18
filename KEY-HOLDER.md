@@ -1,8 +1,8 @@
 ---
 title: OrangeCheck — Key Holder Records
 status: Normative (from OC Attest 2.3.0)
-version: 1.0.1
-date: 2026-12-07
+version: 1.1.0
+date: 2026-12-18
 companion-to: SPEC.md
 audience: engineers building ochk.io accounts, and every verifier of a signature by an ochk.io address
 ---
@@ -449,8 +449,9 @@ the suspects of one complete read of the issuer tag (§5), then:
 - **A complete read, or the user's key.** A read is complete when at least
   the read floor of the relays you asked answered in full, each paged to its
   end, and none was cut off. The floor is the number asked, less the write
-  quorum of 2, plus one, and never fewer than one: four of five (the same
-  floor as OC Pledge SPEC §11 item 15). Short of the floor you may resolve
+  quorum of 3, plus one, and never fewer than one: three of five. Key
+  records carry a write quorum of their own (§9), so this floor is not OC
+  Pledge SPEC §11 item 15's. Short of the floor you may resolve
   `holder: user` from the records you hold, and the result is partial: a
   record you missed could only be a conflict the issuer made, such as a
   second binding, and that would refuse the person's own address. Anything
@@ -683,7 +684,15 @@ replace a record on any relay that keeps only the newest event for a
 pubkey, kind and `d` tag. Under a dropped key a record can never be replaced
 or withdrawn either, so whoever makes one MUST check the finished envelope
 against §5 or §6 (an issuer record against §5), under its own issuer terms
-and header chain, and MUST NOT publish one that fails. ochk.io publishes every record to at least two of
+and header chain, and MUST NOT publish one that fails.
+
+The write quorum is 3. A record counts as published once three of the
+relays verifiers ask, each asked alone, serve it back, or every one of them
+does when verifiers ask fewer than three. Key records carry this quorum of
+their own; the records of every verb keep theirs. It sets §7's read floor,
+and the floor and the quorum together exceed the relays asked (three and
+three of five), so a complete read reaches at least one relay that holds
+each published record. ochk.io publishes every record to at least three of
 the relays verifiers ask.
 
 ## 10. Security
