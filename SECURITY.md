@@ -25,12 +25,15 @@ state can rely on **three** facts:
 
 1. **Address control.** The signer holds the private key for the Bitcoin
    address listed in the attestation, at the time the attestation was signed.
-   Source: BIP-322 signature over the canonical message.
+   Source: a BIP-322 or legacy BIP-137 signature over the canonical message,
+   or over that text without its final LF (SPEC §4, §4.1).
 2. **Sats bonded.** The address held `sats_bonded` sats unspent at the moment
    the verifier resolved the chain — re-derived from current UTXOs, not
    trusted from the attestation envelope.
-3. **Days unspent.** The bonded UTXO has been confirmed for at least
-   `days_unspent` days, again re-derived live.
+3. **Days unspent.** With `bond:` or a `min_sats`, every coin of the
+   oldest-first selection has been confirmed for at least `days_unspent`
+   days. With neither, only the address's oldest coin has, while
+   `sats_bonded` also counts younger ones (SPEC §7.1 step 5). Re-derived live.
 
 …and **one** self-asserted fact:
 
@@ -105,9 +108,11 @@ A correct verifier MUST:
 4. **Enforce a confirmation depth** before accepting `days_unspent`. One
    block is insufficient — six is the family default; high-stakes gates
    should require more.
-5. **Reject expired attestations** if the application's freshness window
-   says so. The signature alone has no expiry; the application's policy is
-   authoritative.
+5. **Check expiry and issue time.** A past `expires:` SHOULD warn or reject;
+   a malformed `expires:` MUST be rejected as `expired`; an `issued_at` more
+   than two minutes ahead of the verifier's clock MUST be rejected as
+   `not_yet_valid` (SPEC §2, §7.1). Beyond that, the application's freshness
+   window decides.
 6. **Take the subject from the signed message.** Relay tags (`d`, `t`, `i`)
    are indexes and are not signed, and neither are the envelope's `address`,
    `identities`, `issued_at` and `expires_at` (SPEC §5.3). An attestation
@@ -145,7 +150,8 @@ A correct verifier SHOULD:
   still cluster — that's a Bitcoin-level concern, not an OC Attest
   concern.
 - For a private stake signal, use the bond format (SPEC Appendix B,
-  `BOND.md`): the relying party sees floors and a nullifier, never the coin.
+  `BOND.md`): the relying party sees floors and a nullifier, never the coin
+  (the bond registry, which remembers which coin backs which subject, does).
   A plain attestation is public by design.
 
 ## 6. Reporting

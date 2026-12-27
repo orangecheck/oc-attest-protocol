@@ -55,7 +55,7 @@ The claim is an **offline signature** over a canonical UTF-8 text message.
 At verification time, the Verifier recomputes from public data:
 
 - **`sats_bonded`** — sum of confirmed, unspent UTXOs at the address, OR if the `bond:` extension is present, exactly that declared value (surplus is ignored).
-- **`days_unspent`** — floor of days since the earliest confirmation time among active UTXOs. If `bond:` is present, or the verifier enforces a minimum amount (`min_sats`), the UTXOs are picked oldest first until they reach that amount, and the age is the youngest picked coin's (SPEC.md §7 step 5).
+- **`days_unspent`** — floor of days since the earliest confirmation time among active UTXOs. If `bond:` is present, or the verifier enforces a minimum amount (`min_sats`), the UTXOs are picked oldest first until they reach that amount, and the age is the youngest picked coin's (SPEC.md §7.1 step 5).
 
 Together these define the **stake**. A reference `score_v0` is provided for UX comparability (see §8). RPs are free to compare raw metrics against their own thresholds.
 
@@ -85,7 +85,7 @@ When `bond:` is used, the proof fails if confirmed balance < bond. Spending old 
 
 - **No custody.** The protocol never requires moving coins.
 - **Transparency.** The address is visible so any verifier can recompute.
-- **Determinism.** The message is strictly canonicalized; any deviation invalidates signatures.
+- **Determinism.** The message is strictly canonicalized; a signature verifies only over the canonical bytes or those bytes without their final LF (SPEC §4.1).
 - **Compatibility.** Prefer **BIP-322**. A legacy `signmessage` (BIP-137) signature verifies on every singlesig address type when the key it recovers derives the address (SPEC §4). The signature's bytes, not a label, decide which check runs.
 
 ## 7) Security & Privacy
@@ -121,7 +121,7 @@ Scores are **advisory**. RPs MUST NOT trust a displayed score without recomputin
 
 - **Protocol header:** `orangecheck` (strict match).
 - **Extensions (signed):** `key: value` lines appended after the core, lexicographically sorted. Some bind the verifier: a balance below `bond:` fails, and a malformed `bond:` or `expires:` fails (SPEC.md §2).
-- **Registry:** `aud`, `bond`, `expires`, `network`, `scope`. Unknown extensions MUST be ignored safely by verifiers.
+- **Registry:** `aud`, `bond`, `expires`, `network`, `publish`, `relay_hints`, `scope`, `scoring`. Unknown extensions MUST be ignored safely by verifiers.
 
 ## 10) Governance
 
