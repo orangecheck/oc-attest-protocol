@@ -49,7 +49,7 @@ A verifier looking up `attestation_id = X` always returns `X`. Publishing a fres
 
 ### 1.3 Expiry, and the key-holder records
 
-A signed message cannot change, so within it only its times move an attestation's state: an `issued_at` more than two minutes ahead of the verifier's clock is `not_yet_valid` until then (`SPEC.md` §7.1 step 7), and `expires:` ends it:
+A signed message cannot change, so within it only its times move an attestation's state: an `issued_at` more than two minutes ahead of the verifier's clock is `not_yet_valid` until then (`SPEC.md` §7.1 step 7), and a past `expires:` may end it:
 
 - A verifier SHOULD warn or reject when `expires:` is in the past, and MUST reject as `expired` an `expires:` value that is not an RFC-3339 date-time (`SPEC.md` §2.2, §7.1 step 7). It reads `expires:` from the message, never the envelope's unsigned `expires_at` copy (`SPEC.md` §5.3).
 - A publisher choosing a tight `expires:` at sign time bounds the attestation's window. There is no way to pull `expires:` *forward* after publication; the canonical message is already signed and content-addressed.
