@@ -155,7 +155,7 @@ Publishing is **optional**. The attestation is a self-contained JSON blob signed
 | **[NIP_ORANGECHECK.md](NIP_ORANGECHECK.md)** | Nostr NIP for attestation publishing (kind 30078) |
 | **[BOND.md](BOND.md)** | Bonds — one unspent coin privately backing one account; relying parties see floors and a keyed per-site nullifier, never the coin |
 | **[KEY-HOLDER.md](KEY-HOLDER.md)** | Normative from 2.3.0 — public records of who holds an ochk.io address's identity key, ordered by Bitcoin anchors, and the rule every verifier applies to its signatures |
-| **[LIFECYCLE.md](LIFECYCLE.md)** | Normative lifecycle stance — `expires_at` and bond withdrawal are the only in-protocol primitives; no revocation envelope is defined |
+| **[LIFECYCLE.md](LIFECYCLE.md)** | Normative lifecycle stance — expiry, bond withdrawal and the key-holder records are the in-protocol changes; no revocation envelope is defined |
 | **[registry/extensions.md](registry/extensions.md)** | Registered extension keys |
 | **[registry/scoring.md](registry/scoring.md)** | Reference score algorithm |
 

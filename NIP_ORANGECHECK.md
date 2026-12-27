@@ -131,7 +131,7 @@ A `nostr:` identity may be bound in npub or hex form. Query both, as above, and 
    - `sats_bonded` — sum of confirmed UTXOs, or `bond:` extension value when present.
    - `days_unspent` — floor of days since the oldest bonded UTXO confirmed.
 5. Apply local policy:
-   - Reject if `expires_at` is in the past (unless your policy overrides).
+   - Reject if the message's `expires:` is in the past (unless your policy overrides). The envelope's `expires_at` is an unsigned copy (SPEC §5.3).
    - Reject if `aud:` extension is present and doesn't match your origin.
 6. Apply thresholds (e.g. `min_sats`, `min_days`) to decide admission.
 
