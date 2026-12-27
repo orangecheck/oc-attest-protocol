@@ -93,9 +93,12 @@ A correct verifier MUST:
 
 1. **Re-derive sats and days** from current chain state — do not trust
    `sats_bonded` or `days_unspent` claimed in the envelope.
-2. **Check the BIP-322 signature** against the canonical message bytes,
-   exactly. Use the family's RFC-8785-compliant canonicaliser
-   (see [`/ecosystem/canonical-message`](https://ochk.io/docs/ecosystem/canonical-message)).
+2. **Check the signature** against the canonical message bytes, or those
+   bytes without their final LF, and no other text (SPEC §4.1). The message
+   is plain LF-separated lines, not JSON (SPEC §2; see
+   [`/ecosystem/canonical-message`](https://ochk.io/docs/ecosystem/canonical-message)).
+   The signature's bytes pick its scheme, BIP-322 simple or legacy BIP-137
+   (SPEC §4).
 3. **Validate the issuer / audience claims** if the gate scopes proofs to a
    specific origin (`expectedAudience`). Drop attestations issued for a
    different site.
@@ -115,13 +118,13 @@ A correct verifier MUST:
 7. **Hold one bond to one identity per protocol** when the query is by
    identity (§3, "the bond doesn't multiply"). If the address also binds a
    different identity on the same protocol, in this attestation or another
-   whose signature verifies, refuse with `stake_shared`. A holder who wants two identities gated on one
+   whose signature verifies, refuse it (the reference SDK's check reports `stake_shared`). A holder who wants two identities gated on one
    protocol uses two addresses. "No other identity" rests on an attestation
    not being there, and anyone can publish under the address's tag, so it
    stands only on a read of the address that the read floor of relays asked
    (those asked, less 2, plus 1) finished with a short page, and none cut off.
-   Otherwise refuse with `stake_unread`, a lookup that did not finish, never a
-   pass. The holder writes the other attestation and can put it on one relay
+   Otherwise refuse it as a lookup that did not finish (`stake_unread` in the
+   reference SDK), never a pass. The holder writes the other attestation and can put it on one relay
    and flood that relay, so no write quorum can be assumed.
 
 A correct verifier SHOULD:
@@ -141,8 +144,9 @@ A correct verifier SHOULD:
   context. Each gate sees only its own attestation; on-chain analysis can
   still cluster — that's a Bitcoin-level concern, not an OC Attest
   concern.
-- For privacy-preserving stake signals, look at Sismo, zkBadges, or similar.
-  OC Attest is not in that design space.
+- For a private stake signal, use the bond format (SPEC Appendix B,
+  `BOND.md`): the relying party sees floors and a nullifier, never the coin.
+  A plain attestation is public by design.
 
 ## 6. Reporting
 

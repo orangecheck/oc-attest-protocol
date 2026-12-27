@@ -55,7 +55,7 @@ The claim is an **offline signature** over a canonical UTF-8 text message.
 At verification time, the Verifier recomputes from public data:
 
 - **`sats_bonded`** — sum of confirmed, unspent UTXOs at the address, OR if the `bond:` extension is present, exactly that declared value (surplus is ignored).
-- **`days_unspent`** — floor of days since the earliest confirmation time among active UTXOs, OR if `bond:` is present, computed via oldest-first greedy selection (see SPEC.md §7.5).
+- **`days_unspent`** — floor of days since the earliest confirmation time among active UTXOs. If `bond:` is present, or the verifier enforces a minimum amount (`min_sats`), the UTXOs are picked oldest first until they reach that amount, and the age is the youngest picked coin's (SPEC.md §7 step 5).
 
 Together these define the **stake**. A reference `score_v0` is provided for UX comparability (see §8). RPs are free to compare raw metrics against their own thresholds.
 
@@ -103,7 +103,7 @@ When `bond:` is used, the proof fails if confirmed balance < bond. Spending old 
 Verifiers **MUST** return:
 
 - `sats_bonded` — integer, sum of confirmed UTXOs (or `bond:` value).
-- `days_unspent` — integer, days since earliest bonded UTXO confirmed.
+- `days_unspent` — integer, days since the earliest UTXO confirmed; with `bond:` or a `min_sats`, since the youngest coin of the oldest-first selection confirmed.
 
 These are the source of truth. RPs validate against these, not against scores.
 
@@ -120,7 +120,7 @@ Scores are **advisory**. RPs MUST NOT trust a displayed score without recomputin
 ## 9) Versioning & Extensibility
 
 - **Protocol header:** `orangecheck` (strict match).
-- **Extensions (signed, advisory):** `key: value` lines appended after the core, lexicographically sorted.
+- **Extensions (signed):** `key: value` lines appended after the core, lexicographically sorted. Some bind the verifier: a balance below `bond:` fails, and a malformed `bond:` or `expires:` fails (SPEC.md §2).
 - **Registry:** `aud`, `bond`, `expires`, `network`, `scope`. Unknown extensions MUST be ignored safely by verifiers.
 
 ## 10) Governance
