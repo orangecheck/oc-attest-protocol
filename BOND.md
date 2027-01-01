@@ -1,8 +1,8 @@
 ---
 title: OC Attest — Bonds
 status: Draft
-version: 1.2.0-draft
-last_updated: 2026-11-30
+version: 1.3.0-draft
+last_updated: 2027-01-01
 ---
 
 # Bonds **(normative)**
@@ -134,6 +134,13 @@ longest lifetime of the claims it issues (`coin_backed_another_recently`;
 ochk.io: 30 days). Otherwise one coin could be released and re-bonded to
 account after account, each leaving a live claim behind.
 
+Two subjects that a registry has joined into one are one subject. When a
+registry joins subject A into subject B, it MUST end A's bond and every session
+it issued to A. Once nothing can sign in to A any more, it MAY let the coin that
+backed A back B at once, with a new bond message that names B. It MUST NOT do so
+when the coin backed any other subject within the wait, one joined into B
+included, so a coin follows its holder this way at most once per wait.
+
 A registry MAY refuse coins too small to meet any `sats_floor`
 (`coin_too_small`): such a bond tells an audience nothing.
 
@@ -159,7 +166,10 @@ API response, a header) carries **floors**, not amounts:
   meets, or `0` if none.
 - `height` and `checked_at` (unix seconds) say when the registry last found
   the coin unspent and its signature not refused or unread (§3.6). An
-  audience decides how fresh it needs that to be.
+  audience decides how fresh it needs that to be. A registry MAY round both
+  down, so that two audiences can't match a holder by the moment of a check, and
+  MUST NOT round either up (ochk.io: ten minutes and two blocks). An audience
+  that refuses old checks should allow for it.
 - `nullifier` is §6's value for this audience.
 
 The claim never carries the address, the outpoint, the exact amount or the
@@ -227,7 +237,10 @@ the coin is a Bitcoin output.
   audience, the ban falls on the holder's coin there (§6).
 - **Account farming.** Releasing and re-bonding one coin to account after
   account is what §4's wait refuses, and an audience that keeps one account
-  per nullifier (§6) refuses it again at its own door.
+  per nullifier (§6) refuses it again at its own door. Joining accounts is no
+  way round it: the subject the coin left is gone, and the coin follows its
+  holder at most once per wait (§4). A claim already issued to that subject can
+  be presented until it expires, with the same nullifier at the same audience.
 - **Fresh coins.** A coin minted for the purpose has no age and meets no
   `days_floor`. Splitting one large coin into many small ones restarts every
   piece's age.
