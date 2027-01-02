@@ -1,7 +1,7 @@
 ---
 title: OrangeCheck Protocol — Specification
 status: Stable (Normative)
-version: 2.3.0
+version: 2.4.0
 license: MIT
 audience: engineers implementing issuers/verifiers/wallet integrations
 conformance: REQUIRED sections are marked **(normative)**

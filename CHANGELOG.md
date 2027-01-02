@@ -13,6 +13,12 @@ existing attestations.
 
 ## [Unreleased]
 
+- _(nothing pending)_
+
+## [2.4.0] — 2027-01-02
+
+**Minor release. No attestation, bond or challenge text, no id and no verification code changes. SPEC Appendix A gains A.5 and A.6, normative: what a site reads, keeps and may match when it signs people in by address, and how anyone can host that.**
+
 ### Added
 
 - **2.4.0: Appendix A.5 and A.6, running a sign-in.** A.5 says which addresses sign in, in what order to read the key-holder records and issue the challenge, and what a missing, old or short read means. A.6 says how anyone can host a sign-in, what a relying party keeps, when it may match an address to a did:oc it knows, and when a signature by the key counts as a second proof. A.3's rule and codes do not change, and no challenge text or existing vector does. Vectors `tv42`–`tv46`.
