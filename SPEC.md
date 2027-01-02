@@ -626,8 +626,8 @@ Read first, then issue. That order is what makes the answer `live`: it shows the
 |---|---|
 | the read is complete and the address has no record | passes: plain Bitcoin |
 | the user holds the key, taken over or from the start, a partial read included | passes |
-| orangecheck holds the key, or it is retired | `key_held` |
-| the records refuse the address | `key_held` |
+| in a complete read, orangecheck holds the key, or it is retired | `key_held` |
+| in a complete read, the records refuse the address | `key_held` |
 | anything else from a read short of the floor, no issuer terms with a record the address signed, or a record held aside | `key_unread` |
 
 KEY-HOLDER §8 decides each case. This table only names the common ones.
@@ -636,9 +636,11 @@ KEY-HOLDER §8 decides each case. This table only names the common ones.
 
 One thing settles it: a complete read of your own that found no record for this address. It may be of any age. ochk.io publishes an address's record before anyone is shown the address (KEY-HOLDER §10), so an address that had none then is plain Bitcoin while nothing you read since says otherwise. Because you lean on it for good, that read MUST have asked at least five of the relays ochk.io publishes key records to, whatever floor your other reads use. Keep, beside the user, that you read in full, which relays you asked, and when. That a person signed in once is not enough to keep: the read may have been short, or never made. Any record you find later counts as in any read, a short one included.
 
-Once you have signed a person in by an address with records, keep a copy of its binding and takeover, with their proofs, beside the user. Add those copies to every later read: KEY-HOLDER §7 takes records from a cache, checked the same way. Then a relay that drops a record does not turn the address into plain Bitcoin, and a short read still gives the user's key. Keep them as well as reading, never in place of it.
+Once you have signed a person in by an address with records, keep a copy of its binding and takeover, with their proofs, beside the user. Keep a custodial binding and its takeover together, never that binding alone. Add those copies to every later read: KEY-HOLDER §7 takes records from a cache, checked the same way. Then a relay that drops a record does not turn the address into plain Bitcoin, and a short read still gives the user's key. Keep them as well as reading, never in place of it.
 
 **Read each time.** Apart from what the two paragraphs above let you keep, read for each sign-in. Never answer `key_held` from a read you kept: the person may have taken the key over since. A read that began before the challenge was issued and ended after it gives no `live`.
+
+A read made after the signature also serves, and misses nothing published in between. It gives no `live`, and the same records give the same answer (A.3). It can't tell a challenge orangecheck signed just before the takeover, which adds nothing to the residual KEY-HOLDER §10 names.
 
 **When you cannot read.** `key_unread` is not a refusal. Say that the check did not finish and let the person try again with a new challenge. You MUST NOT sign them in on it, and MUST NOT tell them their key was refused. Another way in that you offer stays open.
 
