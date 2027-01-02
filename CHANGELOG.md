@@ -13,6 +13,10 @@ existing attestations.
 
 ## [Unreleased]
 
+### Added
+
+- **2.4.0: Appendix A.5 and A.6, running a sign-in.** A.5 says which addresses sign in, in what order to read the key-holder records and issue the challenge, and what a missing, old or short read means. A.6 says how anyone can host a sign-in, what a relying party keeps, when it may match an address to a did:oc it knows, and when a signature by the key counts as a second proof. A.3's rule and codes do not change, and no challenge text or existing vector does. Vectors for both come with the release.
+
 ### Changed
 
 - **`BOND.md` 1.4.0-draft, the claim goes to who asked.** §5: a registry should send `oc_bond` only to an audience that asked for it, and may tell one that did not ask so with `bond_asked: false`, which it must then say for every subject, bonded or not. The claim keeps its format, and a reader that ignores the new field works as before.

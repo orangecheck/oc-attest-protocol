@@ -559,7 +559,7 @@ what it pins down and the schema of its category.
 
 ## 14) Appendix A — Signed-Challenge Auth **(normative)**
 
-OrangeCheck defines a sibling wire format for one-shot auth flows ("prove you control this address right now") that deliberately cannot be confused with a reputation attestation. An RP issues a short-lived challenge, the holder signs it (§4), and the RP binds the proven address to a session. A.1 to A.3 are normative; A.4 is informative. Live reference implementation at [`ochk.io/signin`](https://ochk.io/signin) + [`/api/auth/*`](https://ochk.io/docs/api-reference/auth-host).
+OrangeCheck defines a sibling wire format for one-shot auth flows ("prove you control this address right now") that deliberately cannot be confused with a reputation attestation. An RP issues a short-lived challenge, the holder signs it (§4), and the RP binds the proven address to a session. A.1 to A.3, A.5 and A.6 are normative; A.4 is informative. Live reference implementation at [`ochk.io/signin`](https://ochk.io/signin) + [`/api/auth/*`](https://ochk.io/docs/api-reference/auth-host).
 
 ### A.1 Challenge Message
 
@@ -607,6 +607,90 @@ Verifiers MUST fail with a specific reason. Recommended codes:
 ### A.4 Why a Separate Wire Format **(informative)**
 
 Attestations (SPEC §2) and auth challenges (this appendix) have opposite lifetimes and risk profiles. An attestation is content-addressed and meant to be long-lived and discoverable; an auth challenge is nonce-addressed and must not be replayable. Using the *same* header literal for both would let an attacker replay an old attestation signature as a login, or vice versa. The `orangecheck-auth` vs `orangecheck` split closes that door at the grammar level — no shared parser path, no ambiguity.
+
+### A.5 Which addresses sign in **(normative)**
+
+Every address of §1 can sign in, with one exception: an address whose key orangecheck holds. An address made by orangecheck and taken over by its person signs in like any other. Nothing in the challenge or the signature tells these apart. The address's key-holder records do ([KEY-HOLDER.md](./KEY-HOLDER.md)), and you check them yourself, with the records and your own header chain.
+
+Only a mainnet P2WPKH address can have such records. Any other address needs no read.
+
+**In this order:**
+
+1. Read the address's records and the issuer's, and resolve who holds its key (KEY-HOLDER §5, §7).
+2. Issue the challenge (A.1).
+3. Verify the signature and judge it with `live` (A.3).
+
+Read first, then issue. That order is what makes the answer `live`: it shows the key was used after the state you resolved.
+
+| What you resolved | Sign-in |
+|---|---|
+| the read is complete and the address has no record | passes: plain Bitcoin |
+| the user holds the key, taken over or from the start, a partial read included | passes |
+| orangecheck holds the key, or it is retired | `key_held` |
+| the records refuse the address | `key_held` |
+| anything else from a read short of the floor, no issuer terms with a record the address signed, or a record held aside | `key_unread` |
+
+KEY-HOLDER §8 decides each case. This table only names the common ones.
+
+**When you find no record.** A complete read with no record is plain Bitcoin. A short read with no record is not: it is `key_unread`, since the record may sit on a relay that did not answer.
+
+One thing settles it: a complete read of your own that found no record for this address. It may be of any age. ochk.io publishes an address's record before anyone is shown the address (KEY-HOLDER §10), so an address that had none then is plain Bitcoin while nothing you read since says otherwise. Because you lean on it for good, that read MUST have asked at least five of the relays ochk.io publishes key records to, whatever floor your other reads use. Keep, beside the user, that you read in full, which relays you asked, and when. That a person signed in once is not enough to keep: the read may have been short, or never made. Any record you find later counts as in any read, a short one included.
+
+Once you have signed a person in by an address with records, keep a copy of its binding and takeover, with their proofs, beside the user. Add those copies to every later read: KEY-HOLDER §7 takes records from a cache, checked the same way. Then a relay that drops a record does not turn the address into plain Bitcoin, and a short read still gives the user's key. Keep them as well as reading, never in place of it.
+
+**Read each time.** Apart from what the two paragraphs above let you keep, read for each sign-in. Never answer `key_held` from a read you kept: the person may have taken the key over since. A read that began before the challenge was issued and ended after it gives no `live`.
+
+**When you cannot read.** `key_unread` is not a refusal. Say that the check did not finish and let the person try again with a new challenge. You MUST NOT sign them in on it, and MUST NOT tell them their key was refused. Another way in that you offer stays open.
+
+**Not checked yet (optional).** A site MAY let a person in for now when the signature verifies, the read was short, and no record was found. It is off unless the site turns it on. It is not for a read that found a record it could not settle. The risk is one: an address orangecheck holds, signed for by orangecheck or by someone who took its keys.
+
+This is a third state, not a pass. A site that offers it:
+
+- MUST mark the session as not checked yet, and tell the person;
+- MUST read again within an hour, and until a read is complete. A record that refuses the signature ends the session and undoes what it made. A pass makes it an ordinary session, with no new signature;
+- MUST end it after 24 hours without a complete read;
+- MUST NOT let it: match or link an account that exists, or a did:oc (A.6); change a way in; move money or set where money goes; share anything about the person with someone else; publish or sign for them; count as proof of a real person; or answer where a fresh proof is asked for.
+
+### A.6 Hosting a sign-in **(normative)**
+
+You need no account with anyone to sign people in with A.1 to A.5. You need a BIP-322 verifier, a header chain and the relays. ochk.io is one host among any that follow this.
+
+**A relying party, for itself:**
+
+1. MUST set `audience` to its own origin and `purpose` to `login`, and MUST check both, with the nonce it issued. The nonce MUST be tied to the browser or app that asked for it, by a cookie for example, and refused from any other.
+2. MUST accept each nonce once.
+3. MUST take the address from the verified challenge, never from the request beside it.
+4. Starts a session of its own. Nobody else can end it: a sign-out at ochk.io or at any other host does not reach it. So it MUST give the person a way to end every session they have with it.
+
+**What to keep.** The address, and the record copies A.5 names where there are any.
+
+**Matching someone you already know.** You may hold a person's did:oc from a host's sign-in. Their binding names both the did:oc and the address, signed by the address's own key. You MAY match the two when all of these hold:
+
+- the sign-in passed;
+- you resolved that the user holds the key;
+- the did:oc is the one in the binding that counts (KEY-HOLDER §7).
+
+**The first match is the only one.** Record the address with the account when you match it. From then on that did:oc MUST NOT match any other address, whatever the other address's records say. Link another address only after a sign-in to that account by a way already on it.
+
+**Who you trust for it.** The address's key signs for itself. It does not show that the did:oc had no other address, and no record lists them. So a first match trusts the issuer (KEY-HOLDER §5) for which address is whose: an issuer, or someone who took its key, could bind a new address to a did:oc you know and sign in as that person. Where you can, make the first match while the person is signed in the way you already know them. Then you trust the issuer for nothing more than you already do, and you SHOULD do it that way.
+
+You MUST NOT match on a did:oc from anywhere else, such as the request, a record that does not count, or a binding whose key orangecheck still holds. An address with no record names no did:oc, so there is nothing to match: link it to an account only after that account's own sign-in.
+
+**A host between you and the person** works in one of three ways.
+
+- **It hands you the proof.** You get the signed challenge, `{ "message": …, "signature": … }`, whose `audience` is your origin and whose nonce is yours, and you verify it as above. You don't trust the host for who signed. The person trusts it to sign them in, and not itself: your nonce passes through it, so a bad host can open its own session at your site, have the person sign that session's challenge, and be signed in as them. The browser tie in rule 1 stops a proof taken from one browser being used in another. It does not stop this. Only signing on your own page does, or a wallet that checks the page it is asked on against the `audience`.
+- **It checks for you.** You send it the signed challenge and it answers. Then you trust it for A.3 and for who holds the key. When it passes a signature without having read that, it MUST say so in the answer, and you decide as A.5 says: for you it is `key_unread`.
+- **It hands you its word**, such as a token it signs. Then you trust that host for who signed in, and it MUST be named: the token says who issued it, and you check that against the host you chose. ochk.io's tokens are this kind. Their format is not part of this document.
+
+**Whoever signs for the person**, a wallet, or any tool that holds the key, SHOULD show the `audience` before it signs, and SHOULD refuse a challenge that has none. A site that gets a person to sign another site's challenge signs in there as them.
+
+**A host may ask for more.** A.5 says when a signature is the person's. A host that gives its people other ways in MAY keep this one off until the person turns it on, since the address is the account's permanent name and its key can't be replaced. Its refusal is then its own, and it MUST NOT answer `key_held` or `key_unread` for it.
+
+**A host that made the keys.** The issuer of identity keys (KEY-HOLDER §5) holds its own list of them. A host that holds that list MAY judge by it first. It MUST then refuse a key the list says it holds or retired. It MUST also look up on the relays an address the list does not name, and refuse when a record it read refuses: an ended key may have left the list. It MAY let an unread, late or failed read pass. What it would have missed is a key the issuer ended and says it deleted, and refusing would lock every person out of their own wallet whenever the relays are down.
+
+**A second proof.** Some changes ask the person to prove themselves again after they signed in. A signature by the key that signed in shows only that key again. So does a passkey that opens that key, whichever of the two came first: they are one proof, and it counts once. Where the change can't be undone, ask for a different proof if the person has one.
+
+After a sign-in by another way, a signature by the key can be that second proof. It SHOULD NOT count until 7 days after the takeover, and the 7 days SHOULD start again when the lock is made anew or restored with the phrase: someone dropped then may have kept the key.
 
 ---
 
