@@ -1,8 +1,8 @@
 ---
 title: OC Attest — Bonds
 status: Draft
-version: 1.3.0-draft
-last_updated: 2027-01-01
+version: 1.4.0-draft
+last_updated: 2027-01-02
 ---
 
 # Bonds **(normative)**
@@ -171,6 +171,14 @@ API response, a header) carries **floors**, not amounts:
   MUST NOT round either up (ochk.io: ten minutes and two blocks). An audience
   that refuses old checks should allow for it.
 - `nullifier` is §6's value for this audience.
+
+A registry SHOULD send the claim only to an audience that asked for it. To one
+that did not ask, it MAY say so with `"bond_asked": false` beside the claims it
+does send, and then it MUST say it for every subject, bonded or not: said only
+for the bonded, it would tell the audience what it did not ask. When the
+registry can't tell whether an audience asked, it SHOULD send neither. An audience
+that starts to ask gets the claim from the next sign-in, not in a token it
+already holds.
 
 The claim never carries the address, the outpoint, the exact amount or the
 exact age. It is the registry's statement, so its trust anchor is the
