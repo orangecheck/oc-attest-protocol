@@ -1,0 +1,168 @@
+{
+  "id": "tv44",
+  "category": "sign_in",
+  "description": "record copies a site kept (SPEC Appendix A.5): added to a later read, they keep a taken-over address from reading as plain Bitcoin when relays drop its records, and settle a short read. A kept binding alone never answers key_held for a read that found the takeover, and a kept copy is checked as any other",
+  "input": {
+    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+    "message": "orangecheck-auth\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnonce: 0123456789abcdef0123456789abcdef\nissued_at: 2027-01-01T12:00:00Z\nexpires_at: 2027-01-01T12:05:00Z\nack: I authorize this session under the OrangeCheck auth challenge.\naudience: https://example.com\npurpose: login\n",
+    "signature": "AkgwRQIhAKltlRRnmhErhGDRqJ+JZlNYNS6Q4pFmJO4N7a65i93tAiBpqe91kq/oWKZw49AZAE0LXxGb9A76hcwPhr21afg9uQEhA91kMRgfkMm/xBFV025+YEvhvJtbzJpiAWHPi6veNc5y",
+    "scheme": "bip322",
+    "now": "2027-01-01T12:01:00Z",
+    "expected_nonce": "0123456789abcdef0123456789abcdef",
+    "expected_audience": "https://example.com",
+    "expected_purpose": "login",
+    "issuer": "bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a",
+    "headers": {
+      "977000": "00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da",
+      "977100": "00000000000000000000886598c890976f4cd4a493bb1c56d2021e8925525783"
+    },
+    "records": {
+      "binding": {
+        "envelope": {
+          "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nkey_holder: orangecheck\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
+          "issuer_sig": "AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
+          "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
+          "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
+        },
+        "anchor": {
+          "digest": "e72f9444cce7be6f4acdc0fefb5ecf69f34765199261de960e2c4d297af0bfb7",
+          "height": 977003
+        }
+      },
+      "takeover": {
+        "envelope": {
+          "record": "oc-attest-key:takeover:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nkey_holder: user\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977100\nsince_block: 00000000000000000000886598c890976f4cd4a493bb1c56d2021e8925525783\ntrust: orangecheck held this key until this record was anchored and says it deleted its copy. That cannot be proven.\n",
+          "issuer_sig": "AkcwRAIgbfZ7KeK71IgB9iPenMOi8vg2uNJOWwdODkANlNHI4T8CIB9OwXKqI3lb+PtjH2/1qnnErBIBBdSjGQz2zmLQxZamASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ=",
+          "address_sig": "AkcwRAIgAxufPERqLI1B2hOlfHU4Z3jjwTJM6sEcb6kLuT46gHICIA3jnsIVMa7YI6WtGpX6N2xoYzUjNyscs8A2aYt9ip3mASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
+          "nostr_sig": "f86e3dc58b6a0cd36ad6142b953346cb0ba2b586988c514254ff70d5280a3e427e3711cffe69c44e942639e040896709d7180e2702ec29e74ae628d2bb419521"
+        },
+        "anchor": {
+          "digest": "95e93cdee660393f69eb1281e7ed9dfb8956386b120c077f4b2c8a3a2d482c53",
+          "height": 977105
+        }
+      },
+      "damaged": {
+        "envelope": {
+          "record": "oc-attest-key:takeover:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nkey_holder: user\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977100\nsince_block: 00000000000000000000886598c890976f4cd4a493bb1c56d2021e8925525783\ntrust: orangecheck held this key until this record was anchored and says it deleted its copy. That cannot be proven.\n",
+          "issuer_sig": "AkcwRAIgbfZ7KeK71IgB9iPenMOi8vg2uNJOWwdODkANlNHI4T8CIB9OwXKqI3lb+PtjH2/1qnnErBIBBdSjGQz2zmLQxZamASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ=",
+          "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
+          "nostr_sig": "f86e3dc58b6a0cd36ad6142b953346cb0ba2b586988c514254ff70d5280a3e427e3711cffe69c44e942639e040896709d7180e2702ec29e74ae628d2bb419521"
+        },
+        "anchor": {
+          "digest": "95e93cdee660393f69eb1281e7ed9dfb8956386b120c077f4b2c8a3a2d482c53",
+          "height": 977105
+        }
+      }
+    },
+    "cases": [
+      {
+        "name": "relays dropped the records, none kept",
+        "read": {
+          "complete": true,
+          "records": []
+        },
+        "verdict": {
+          "accept": true,
+          "reason": "unbound"
+        },
+        "code": null
+      },
+      {
+        "name": "relays dropped the records, both kept",
+        "read": {
+          "complete": true,
+          "records": []
+        },
+        "kept": [
+          "binding",
+          "takeover"
+        ],
+        "verdict": {
+          "accept": true,
+          "reason": "after_takeover"
+        },
+        "code": null
+      },
+      {
+        "name": "a short read, none kept",
+        "read": {
+          "complete": false,
+          "records": []
+        },
+        "verdict": {
+          "accept": false,
+          "reason": "unread"
+        },
+        "code": "key_unread"
+      },
+      {
+        "name": "a short read, both kept",
+        "read": {
+          "complete": false,
+          "records": []
+        },
+        "kept": [
+          "binding",
+          "takeover"
+        ],
+        "verdict": {
+          "accept": true,
+          "reason": "after_takeover"
+        },
+        "code": null
+      },
+      {
+        "name": "a binding kept, taken over since",
+        "read": {
+          "complete": true,
+          "records": [
+            "binding",
+            "takeover"
+          ]
+        },
+        "kept": [
+          "binding"
+        ],
+        "verdict": {
+          "accept": true,
+          "reason": "after_takeover"
+        },
+        "code": null
+      },
+      {
+        "name": "a binding kept, a short read",
+        "read": {
+          "complete": false,
+          "records": []
+        },
+        "kept": [
+          "binding"
+        ],
+        "verdict": {
+          "accept": false,
+          "reason": "unread"
+        },
+        "code": "key_unread"
+      },
+      {
+        "name": "a damaged takeover kept, a short read",
+        "read": {
+          "complete": false,
+          "records": []
+        },
+        "kept": [
+          "binding",
+          "damaged"
+        ],
+        "verdict": {
+          "accept": false,
+          "reason": "unread"
+        },
+        "code": "key_unread"
+      }
+    ]
+  },
+  "expected": {
+    "signature_valid": true
+  }
+}

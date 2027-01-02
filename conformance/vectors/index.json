@@ -203,5 +203,30 @@
     "id": "tv41",
     "category": "bip322_signature",
     "description": "tv31's canonical sign-in challenge with its key holder checked (SPEC Appendix A.3): a relying party that resolved KEY-HOLDER §7 before it issued the challenge passes live. Taken over, it is accepted; held by orangecheck, key_held; records read short of the floor, key_unread"
+  },
+  {
+    "id": "tv42",
+    "category": "sign_in",
+    "description": "who signs in (SPEC Appendix A.5): one challenge signed by an address orangecheck made, judged live against what a read of its key-holder records returned. Taken over, it passes, from a short read too; held by orangecheck or retired, key_held; a read short of the floor that settles nothing, or no issuer terms, key_unread; a complete read with no record, plain Bitcoin"
+  },
+  {
+    "id": "tv43",
+    "category": "sign_in_match",
+    "description": "when a site may match a sign-in to a did:oc it knows (SPEC Appendix A.6): two addresses, both bound to one did:oc by the issuer and both taken over, so each signs in. The first match records its address, and after it the other never matches. No match from a key orangecheck holds, from an address with no record, or to another did:oc"
+  },
+  {
+    "id": "tv44",
+    "category": "sign_in",
+    "description": "record copies a site kept (SPEC Appendix A.5): added to a later read, they keep a taken-over address from reading as plain Bitcoin when relays drop its records, and settle a short read. A kept binding alone never answers key_held for a read that found the takeover, and a kept copy is checked as any other"
+  },
+  {
+    "id": "tv45",
+    "category": "sign_in",
+    "description": "a complete read remembered (SPEC Appendix A.5): one of the site’s own, that asked at least five of the relays key records are published to and found no record, settles a later short read that finds none. Any record found since counts as in any read"
+  },
+  {
+    "id": "tv46",
+    "category": "sign_in",
+    "description": "when a site that offers it may let a person in as not checked yet (SPEC Appendix A.5): a short read that found no record, and nothing else. Not where a record was found, where the signature is refused, or where it passes"
   }
 ]

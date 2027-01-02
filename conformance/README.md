@@ -27,6 +27,7 @@ This vector set covers:
 | Signature scheme (SPEC §4) | `tv35` | Attestations for burn key #1's addresses whose signature's bytes decide its scheme: BIP-137 verifies on `1…` from either key form, on `3…` and `bc1q…` from the compressed key and on `bc1p…` by its BIP-86 key, whatever the header's address-type flag says, and is `sig_invalid` by another key, from an uncompressed key on a segwit address, above header 42 or behind the `smp` prefix, and one cut to 64 bytes or given a 66th is read as BIP-322 simple. A BIP-137 signature with a high S verifies. BIP-322 simple verifies on `bc1q…` with or without `smp`, on `3…` and on `bc1p…` by its key path, and is `sig_invalid` on `1…`, on `3…` with a witness by a key the address does not commit to, on a `bc1p…` spent by a script path (key path only, §1), and where it breaks a rule BIP-322 holds a transaction's signature to: a high S, a size that is not a minimal CompactSize, a byte after the witness stack, and on `bc1p…` an explicit `0x00` hash type, an annex or an empty second item. A `ful` or `pof` signature is `sig_unsupported_script`. |
 | Key holder ([KEY-HOLDER.md](../KEY-HOLDER.md) §8) | `tv38`–`tv41` | tv21's attestation and tv31's canonical challenge, each a `bip322_signature` vector whose signature verifies, with a `key_holder_check` block: the verdict KEY-HOLDER §8 gives and the code it makes (`sig_key_held`, `sig_ok_bip322`, `sig_key_unread`; for a challenge, `key_held`, `key_unread` or none). |
 | Signed text (SPEC §4.1) | `tv36` | Attestations for burn key #1's address whose signature covers the canonical text or that text without its final LF, which verify, or another text, which is `sig_invalid`: a second LF, CRLF, a leading space, or a trim that also drops a space or U+00A0 ending the last value. A message given without its final LF is `decode_error`. |
+| Running a sign-in (SPEC Appendix A.5, A.6) | `tv42`–`tv46` | One challenge signed by an address orangecheck made, and the records a read returned. Who signs in and with which code (`tv42`); when a sign-in may match a did:oc a site knows, and that the first match is the only one (`tv43`); what record copies a site kept change (`tv44`); what a complete read it remembers settles, and what it doesn't (`tv45`); and when a site may let a person in as not checked yet (`tv46`). |
 
 The signature vectors (`tv21`–`tv23`) use **disclosed burn keys** — private keys published inside `conformance/generate-signatures.mjs` that are never to be used for real funds. They exist only so the vector set stays deterministically reproducible. A new implementation proves its BIP-322 verifier is correct by making `tv21` + `tv22` verify and `tv23` fail.
 
@@ -292,6 +293,40 @@ Each case's `message` is a canonical attestation for its `address`, with the inp
 
 Each case's signature verifies for `address` over `signed` when the case has one, and over `message` when it does not. A verifier given `address` and `message`, with its clock at `now`, returns the case's `code`: `decode_error` for a message that is not canonical, whatever its signature covers, and otherwise the signature's code (SPEC §4.1), `sig_ok_bip322` or `sig_ok_legacy` for a signature over the canonical text or that text without its final LF and `sig_invalid` for one over any other text. `conformance/generate-signed-text.mjs` regenerates the vector, and `tv37`, byte for byte.
 
+### Category: `sign_in` and `sign_in_match`
+
+```jsonc
+{
+  "input": {
+    "address": "bc1q...", "message": "orangecheck-auth\n...", "signature": "<base64>", "scheme": "bip322",
+    "now": "2027-01-01T12:01:00Z",
+    "expected_nonce": "...", "expected_audience": "https://example.com", "expected_purpose": "login",
+    "issuer": "bc1q...",             // the first issuer (KEY-HOLDER.md §5), a burn key here
+    "headers": { "977000": "<block hash>" },  // the since blocks on your chain
+    "records": { "binding": { "envelope": {}, "anchor": { "digest": "...", "height": 977003 } } },
+    "cases": [
+      {
+        "name": "taken over, a short read",
+        "read": { "complete": false, "records": ["binding", "takeover"] },  // what the address's read returned
+        "issuer_read": { "complete": true, "records": [] },  // absent: this, a complete read with no hand-over
+        "kept": ["binding"],         // copies the site kept, added to the read (tv44)
+        "full_read": { "relays": 5 },  // an earlier complete read of its own that found no record (tv45)
+        "verdict": { "accept": true, "reason": "after_takeover" },  // KEY-HOLDER §8, live, over the read and the kept copies
+        "code": null,                // what the site answers under A.5; null signs the person in
+        "not_checked_yet": false     // whether a site that offers it may let them in for now (tv46)
+      }
+    ]
+  },
+  "expected": { "signature_valid": true }
+}
+```
+
+Every read is made before the challenge is issued, so the evidence is `live`. An `anchor` is what a copy's OpenTimestamps proof gives once you have checked it. `verdict` is there so that a part of an implementation can be tested alone: one that reads records must reach it from `records`. `tv45`'s first case is the one where `code` is not `verdict`'s own, since the site settles it from what it remembers.
+
+`sign_in_match` (`tv43`) has two `sign_ins`, `first` and `second`, each with its own address, and each case names one. `account` is what the site holds: its `did_oc`, and the address it `matched` before, or `null`. `match` says whether the two may be matched (SPEC Appendix A.6).
+
+`conformance/generate-sign-in.mjs` regenerates both byte for byte. Its expected answers are written by hand, never taken from an implementation.
+
 ## Running the vectors
 
 ### TypeScript (`@orangecheck/sdk` >= 0.1.4)
@@ -330,3 +365,4 @@ Read the vectors/ files, run each through the appropriate entry point, assert `e
 - **2026-11-23** — `signature_scheme` (`tv35`) gains thirteen cases: a BIP-322 simple signature is `sig_invalid` on `3…` with a witness by another key, with a high S, a non-minimal CompactSize, a byte after the witness stack, or on `bc1p…` an explicit `0x00` hash type, an annex or an empty second item; a `bc1p…` key-path signature and a BIP-137 signature with a high S verify (SPEC §4).
 - **2026-11-22** — Added `signed_text` (`tv36`): an attestation signature over the canonical text or that text without its final LF verifies, and one over any other text is `sig_invalid` (SPEC §4.1). Added `tv37` to `bond_signature`: a bond signature over the bond without its final LF verifies with the bond's id (BOND.md §3 step 4); a bond whose signature covers a text other than its `message` names it in `signed`.
 - **2026-11-30** — Added `key_holder_check` to `bip322_signature` (`tv38`–`tv41`): a signature that verifies by an address whose key orangecheck holds is `sig_key_held`, one whose records could not be read is `sig_key_unread`, and one by a key taken over is `sig_ok_bip322`; a sign-in challenge gives `key_held` and `key_unread` (SPEC §7.1 step 4, Appendix A.3, KEY-HOLDER.md §8).
+- **2027-01-02** — Added `sign_in` (`tv42`, `tv44`–`tv46`) and `sign_in_match` (`tv43`): who signs in by what a read of the key-holder records returned, what copies and reads a site keeps change, when it may wait for a full check, and when it may match a did:oc it knows (SPEC Appendix A.5, A.6).
